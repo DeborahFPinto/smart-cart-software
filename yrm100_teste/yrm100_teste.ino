@@ -5,9 +5,12 @@
     1. Abre a UART do ESP32 nos pinos RFID_RX_PIN / RFID_TX_PIN
     2. Fala com o módulo: detecta o baud, lê versão/fabricante, desliga o "sleep",
        ajusta região e potência de RF
-    3. Faz inventário contínuo e mostra as tags NA TELA (e no Serial Monitor, se disponível):
-         [+] tag nova entrou     [-] tag sumiu (não vista por ABSENT_MS)
-    4. Pisca o LED RGB da placa em verde a cada tag nova (opcional)
+    3. Faz inventário contínuo (potência máxima) e monta o CARRINHO (ver carrinho.h):
+         - qualquer leitura de uma tag adiciona o produto; tags do mesmo produto viram 1 linha com quantidade
+         - tag sem leitura por CART_AUSENCIA_MS = saiu do cesto -> sai do carrinho sozinha
+         - na tela: [-] / [+] ajustam a quantidade; [-] com quantidade 1 pergunta se remove
+       A tela mostra os itens, os preços (produtos.h, gerado de produtos.json) e o total.
+    4. Pisca o LED RGB da placa em verde a cada produto adicionado (opcional)
 
   DOIS MODOS DE LIGAÇÃO (decididos automaticamente pelos pinos):
     * RFID_RX_PIN=3 / RFID_TX_PIN=1  ("modo UART0", conector P1 VIN/TX/RX/GND)
@@ -28,6 +31,8 @@
 #include <stdarg.h>
 
 #include "yrm100_proto.h"
+#include "carrinho.h"
+#include "produtos.h"
 
 // ============================ CONFIGURAÇÃO ==================================
 // (cada valor pode ser sobrescrito por -D na linha de comando; no Arduino IDE, edite aqui)
@@ -48,9 +53,15 @@
 #define RFID_REGION yrm100::REGION_US   // REGION_US (902-928 MHz) ou REGION_EU (865-868 MHz)
 #endif
 #ifndef RFID_POWER_DBM
-#define RFID_POWER_DBM 20   // 15..26. Comece com 20; suba se não ler, desça se ler "demais"
+// 15..26 dBm. Medido em 13/11/2026 (medicoes/2026-11-13_alcance_*.log), módulo alimentado pela USB do notebook:
+// 20 dBm é o que lê MAIS LONGE. Acima disso o módulo lê cada vez menos (26 dBm: 0,7 leitura/s numa tag que a
+// 20 dBm dava 12,7/s, e a tag a 70 cm some) e o RSSI das tags não sobe -> a alimentação não sustenta a potência.
+// Com uma fonte melhor (power bank direto no VCC do módulo), refaça a varredura: RFID_EXPERIMENTO 2.
+#define RFID_POWER_DBM 20
 #endif
-#define ABSENT_MS 1500      // tag sem ser vista por este tempo => considerada removida
+#ifndef ABSENT_MS
+#define ABSENT_MS 4000      // tag sem ser vista por este tempo => removida (1500 dava "sai e volta" falso)
+#endif
 #define STATUS_EVERY_MS 2000
 #define POLL_MIN_INTERVAL_MS 60
 #define POLL_TIMEOUT_MS 300
@@ -79,6 +90,37 @@
 #ifndef LCD_BRIGHTNESS
 #define LCD_BRIGHTNESS 200  // 0..255
 #endif
+// Eco para o PC: linhas "#TAG+,<EPC>,<RSSI>" / "#TAG-,<EPC>,<leituras>,<RSSI máx>" / "#READY,<baud>,<dBm>".
+//   Modo UART2: vão pelo USB junto com o resto do log.
+//   Modo UART0: vão pela linha TX (GPIO1), que chega ao PC e TAMBÉM ao módulo. São só ASCII (nunca 0xBB),
+//   então o módulo as descarta como ruído. Ponha 0 se suspeitar que atrapalham o módulo.
+#ifndef UART0_ECHO
+#define UART0_ECHO 1
+#endif
+// 1 = manda também "#R,<EPC>,<RSSI>" a CADA leitura (para medir a distribuição de RSSI no PC;
+// ver tools/medir_rssi.py). Gera ~30 bytes por leitura na linha TX.
+#ifndef RFID_ECHO_READS
+#define RFID_ECHO_READS 1
+#endif
+// 1 = começa direto no inventário contínuo (multi-poll): o módulo lê sem parar, sem esperar um comando por
+// leitura. 0 = inventário simples (1 comando a cada 60 ms). No modo UART2 dá para alternar com 'm'.
+#ifndef RFID_START_MULTI
+#define RFID_START_MULTI 1
+#endif
+// Remoção automática: uma tag do carrinho que fica CART_AUSENCIA_MS sem ser lida "saiu do cesto" e sai do
+// carrinho virtual. A leitura é intermitente: tempo curto demais remove produtos que continuam no cesto.
+// Para escolher o valor: grave as leituras com tools/medir_rssi.py e rode tools/analisar_lacunas.py.
+#ifndef CART_AUTO_REMOVER
+#define CART_AUTO_REMOVER 1
+#endif
+#ifndef CART_AUSENCIA_MS
+#define CART_AUSENCIA_MS 10000
+#endif
+// 1 = firmware de DIAGNÓSTICO de alcance (experimento_alcance.h): alterna sozinho entre região, potência, modo
+// de inventário e eco a cada 10 s e manda um resumo de cada janela ao PC (tools/experimento_alcance.py).
+#ifndef RFID_EXPERIMENTO
+#define RFID_EXPERIMENTO 0
+#endif
 // ============================================================================
 
 #define RFID_ON_UART0 ((RFID_RX_PIN) == 3 && (RFID_TX_PIN) == 1)
@@ -89,6 +131,7 @@
 #endif
 
 #include "lcd_ui.h"
+#include "ui_carrinho.h"
 
 static const uint32_t BAUD_CANDIDATES[] = {115200, 9600, 57600, 38400, 19200};
 
@@ -99,7 +142,9 @@ static uint32_t currentBaud = RFID_BAUD;
 static bool moduleOk = false;
 static bool searching = false;
 static bool multiMode = false;
+static bool startInMulti = RFID_START_MULTI;  // variável (e não só #define) para o simulador poder mudar
 static bool verbose = false;
+static bool ecoLeituras = RFID_ECHO_READS;  // "#R" a cada leitura (o experimento de alcance liga/desliga)
 static bool dumpRaw = false;
 static int powerDbm = RFID_POWER_DBM;
 static const char* diagHint = "";
@@ -129,8 +174,11 @@ struct TagEntry {
   int8_t rssi = 0, rssiMax = -127;
   uint32_t firstSeen = 0, lastSeen = 0, reads = 0;
 };
-#define MAX_TAGS 24
-static TagEntry tags[MAX_TAGS];
+#define DIAG_MAX_TAGS 24
+static TagEntry tags[DIAG_MAX_TAGS];
+
+// ---- carrinho ----
+static carrinho::Carrinho cart;
 
 // ---- LED ----
 static uint32_t ledOffAt = 0;
@@ -139,9 +187,14 @@ static uint32_t ledOffAt = 0;
 static bool pollOutstanding = false;
 static uint32_t lastPollMs = 0;
 
+// Resultado da detecção do módulo. Fica aqui em cima (antes da 1ª função) porque a Arduino IDE gera
+// protótipos automáticos no início do sketch; se o tipo fosse declarado depois, a compilação falharia.
+enum ProbeResult { PROBE_OK, PROBE_NO_BYTES, PROBE_GARBAGE };
+
 // ================================ saída/log ==================================
 // say(): USB (se livre) + log da tela.   usb(): só USB (detalhes; some no modo UART0).
 static void (*sayHook)(const char*) = nullptr;  // gancho usado só pelo simulador de testes
+static void (*tagHook)(const yrm100::Tag&) = nullptr;  // gancho de cada leitura (experimento de alcance)
 
 static void emitUsb(const char* s) {
 #if !RFID_ON_UART0
@@ -152,6 +205,33 @@ static void emitUsb(const char* s) {
 }
 
 static void uiTick(bool force = false);
+#if RFID_EXPERIMENTO
+static void expInicio();  // experimento_alcance.h
+#endif
+
+// Linha de dados para o PC (ver UART0_ECHO). Só ASCII imprimível: nunca 0xBB (início de frame) nem '~' (0x7E).
+static void echo(const char* fmt, ...) {
+#if !RFID_ON_UART0 || UART0_ECHO
+  char buf[320];
+  va_list ap;
+  va_start(ap, fmt);
+  int n = vsnprintf(buf, sizeof buf, fmt, ap);
+  va_end(ap);
+  if (n <= 0) return;
+  if (n >= (int)sizeof buf) n = (int)sizeof buf - 1;
+  for (int i = 0; i < n; i++)
+    if ((uint8_t)buf[i] >= 0x7E) buf[i] = '?';
+  buf[n] = '\0';
+#if RFID_ON_UART0
+  RFID.write((const uint8_t*)buf, (size_t)n);  // mesma linha do módulo: ele ignora (não começa com 0xBB)
+#else
+  emitUsb(buf);
+  if (sayHook) sayHook(buf);
+#endif
+#else
+  (void)fmt;
+#endif
+}
 
 static void say(const char* fmt, ...) {
   char buf[256];
@@ -205,7 +285,72 @@ static void epcToStr(const TagEntry& t, char* out, size_t cap) {
   yrm100::toHex(t.epc, t.epcLen, out, cap);
 }
 
+// ============================== produtos ====================================
+// Índice do produto da tag em PRODUTOS (produtos.h), ou carrinho::SEM_PRODUTO se ela não está cadastrada.
+static int produtoDaTag(const uint8_t* epc, uint8_t len) {
+  char s[2 * yrm100::MAX_EPC + 1];
+  yrm100::toHex(epc, len, s, sizeof s);
+  for (int i = 0; i < N_TAGS_PRODUTOS; i++)
+    if (strcmp(TAGS_PRODUTOS[i].epc, s) == 0) return TAGS_PRODUTOS[i].produto;
+  return carrinho::SEM_PRODUTO;
+}
+
+// Nome, preço unitário (centavos; -1 = sem preço) e EPC (hex) de uma linha do carrinho.
+// Funciona também com a linha recém-removida (os dados ficam no slot) para os avisos.
+static int32_t infoLinha(int li, char* nome, size_t nomeCap, char* epc, size_t epcCap) {
+  const carrinho::Linha& l = cart.linhas[li];
+  yrm100::toHex(l.epc, l.epcLen, epc, epcCap);
+  const Produto* p = (l.produto >= 0 && l.produto < N_PRODUTOS) ? &PRODUTOS[l.produto] : nullptr;
+  const size_t n = strlen(epc);
+  if (p && p->nome[0]) snprintf(nome, nomeCap, "%s", p->nome);
+  else snprintf(nome, nomeCap, "Tag %s", epc + (n > 6 ? n - 6 : 0));
+  return p ? p->centavos : -1;
+}
+
+static void precoTexto(int32_t centavos, char* out, size_t cap) {
+  if (centavos < 0) snprintf(out, cap, "R$ --");
+  else cuBRL(centavos, out, cap);
+}
+
 // ================================== tela =====================================
+static CartView cartView;  // estático: ~5 KB, grande demais para a pilha
+
+static void buildCartView(CartView& v) {
+  v.agora = millis();
+  v.moduloOk = moduleOk;
+  v.potenciaDbm = powerDbm;
+  v.totalCentavos = 0;
+  v.semPreco = 0;
+  v.unidades = 0;
+  v.n = 0;
+  char epc[2 * yrm100::MAX_EPC + 1];
+  bool taken[carrinho::MAX_LINHAS] = {false};
+  while (v.n < CART_UI_MAX) {  // a linha mais recente primeiro
+    int best = -1;
+    for (int i = 0; i < carrinho::MAX_LINHAS; i++) {
+      const carrinho::Linha& l = cart.linhas[i];
+      if (!l.usada || taken[i]) continue;
+      if (best < 0 || l.id > cart.linhas[best].id) best = i;
+    }
+    if (best < 0) break;
+    taken[best] = true;
+    const carrinho::Linha& l = cart.linhas[best];
+    CartUiItem& r = v.itens[v.n++];
+    r.idx = best;
+    r.id = l.id;
+    r.qtd = l.qtd;
+    r.adicionadoEm = l.adicionadoEm;
+    const int32_t c = infoLinha(best, r.nome, sizeof r.nome, epc, sizeof epc);
+    precoTexto(c, r.precoUnit, sizeof r.precoUnit);
+    precoTexto(c < 0 ? -1 : c * l.qtd, r.preco, sizeof r.preco);
+    const size_t n = strlen(epc);
+    snprintf(r.epcFim, sizeof r.epcFim, "%s", epc + (n > 8 ? n - 8 : 0));
+    v.unidades += l.qtd;
+    if (c < 0) v.semPreco += l.qtd;
+    else v.totalCentavos += c * l.qtd;
+  }
+}
+
 static void buildUi(UiState& s) {
   s.moduleOk = moduleOk;
   s.searching = searching;
@@ -218,13 +363,13 @@ static void buildUi(UiState& s) {
   s.lastRssi = lastRssiVal;
   s.present = 0;
   s.shown = 0;
-  bool taken[MAX_TAGS] = {false};
+  bool taken[DIAG_MAX_TAGS] = {false};
   for (auto& e : tags)
     if (e.used && e.present) s.present++;
   // mostra as tags presentes na ordem de chegada (ordem estável, sem "pular" linhas)
   while (s.shown < UI_MAX_ROWS) {
     int best = -1;
-    for (int i = 0; i < MAX_TAGS; i++) {
+    for (int i = 0; i < DIAG_MAX_TAGS; i++) {
       if (!tags[i].used || !tags[i].present || taken[i]) continue;
       if (best < 0 || tags[i].firstSeen < tags[best].firstSeen) best = i;
     }
@@ -244,9 +389,20 @@ static void uiTick(bool force) {
   if (!force && millis() - lastUiMs < UI_REFRESH_MS) return;
   inUiTick = true;
   lastUiMs = millis();
-  UiState s;
-  buildUi(s);
-  uiRender(s);
+  // Módulo fora do ar (ou o usuário abriu o diagnóstico) -> tela técnica; senão, a tela do carrinho.
+  static bool eraDiag = true;
+  const bool diag = !moduleOk || searching || cartUiNoDiag();
+  if (diag) {
+    if (!eraDiag) uiDiagReset(moduleOk && cartUiNoDiag());
+    UiState s;
+    buildUi(s);
+    uiRender(s);
+  } else {
+    if (eraDiag) cartUiInvalidar();
+    buildCartView(cartView);
+    cartUiRender(cartView);
+  }
+  eraDiag = diag;
   inUiTick = false;
 #else
   (void)force;
@@ -293,6 +449,107 @@ static TagEntry* findOrAddTag(const yrm100::Tag& t, bool& isNew) {
   return freeSlot;
 }
 
+// Linhas para o PC (tools/monitor_carrinho.py):
+//   #ADD,<EPC>,<RSSI>,<qtd>   #AUTO,<EPC da tag>,<ms sem leitura>,<qtd>   #QTD,<EPC da linha>,<qtd>   #DEL,<EPC da linha>
+static void onCartEvent(const carrinho::Evento& ev) {
+  if (ev.tipo == carrinho::EV_NADA) return;
+  char nome[32] = "", epc[2 * yrm100::MAX_EPC + 1] = "", preco[20] = "";
+  if (ev.linha >= 0) precoTexto(infoLinha(ev.linha, nome, sizeof nome, epc, sizeof epc), preco, sizeof preco);
+  char t[64];
+  switch (ev.tipo) {
+    case carrinho::EV_ADICIONADO: {
+      char epcTag[2 * yrm100::MAX_EPC + 1];
+      const carrinho::Tag& tg = cart.tags[ev.tag];
+      yrm100::toHex(tg.epc, tg.epcLen, epcTag, sizeof epcTag);
+      if (ev.novaLinha) say("[+] %s  %s\n", nome, preco);
+      else say("[+] %s  qtd %d\n", nome, ev.qtd);
+      echo("#ADD,%s,%d,%d\n", epcTag, lastRssiVal, ev.qtd);
+      ledFlashGreen();
+      if (ev.novaLinha) snprintf(t, sizeof t, "+ %s  %s", nome, preco);
+      else snprintf(t, sizeof t, "+ %s  (%d)", nome, ev.qtd);
+      cartUiToast(t, K_BRAND, millis() + 2500);
+      cartUiDestacar(cart.linhas[ev.linha].id, millis() + 2500);
+      break;
+    }
+    case carrinho::EV_AUTO_REMOVIDO: {
+      char epcTag[2 * yrm100::MAX_EPC + 1];
+      const carrinho::Tag& tg = cart.tags[ev.tag];
+      yrm100::toHex(tg.epc, tg.epcLen, epcTag, sizeof epcTag);
+      const unsigned long s = (unsigned long)(ev.ausenteMs / 1000);
+      if (ev.linhaRemovida) say("[auto] %s saiu do carrinho (%lu s sem leitura)\n", nome, s);
+      else say("[auto] %s: qtd %d (%lu s sem leitura)\n", nome, ev.qtd, s);
+      echo("#AUTO,%s,%lu,%d\n", epcTag, (unsigned long)ev.ausenteMs, ev.qtd);
+      if (ev.linhaRemovida) snprintf(t, sizeof t, "%s saiu do carrinho", nome);
+      else snprintf(t, sizeof t, "%s: agora %d", nome, ev.qtd);
+      cartUiToast(t, K_ORANGE, millis() + 2500);
+      break;
+    }
+    case carrinho::EV_QTD:
+      say("%s: qtd %d\n", nome, ev.qtd);
+      echo("#QTD,%s,%d\n", epc, ev.qtd);
+      break;
+    case carrinho::EV_REMOVIDO:
+      say("[-] %s removido\n", nome);
+      echo("#DEL,%s\n", epc);
+      snprintf(t, sizeof t, "- %s removido", nome);
+      cartUiToast(t, K_ORANGE, millis() + 2500);
+      break;
+    default:
+      break;
+  }
+  uiTick(true);
+}
+
+// Ações vindas da tela de toque.
+static void onUiAction(const CartUiResultado& r) {
+  const uint32_t now = millis();
+  switch (r.acao) {
+    case UA_MAIS:
+      onCartEvent(cart.mais(r.idx, now));
+      break;
+    case UA_MENOS:
+      onCartEvent(cart.menos(r.idx, now));
+      break;
+    case UA_REMOVER:
+      onCartEvent(cart.removerLinha(r.idx));
+      break;
+    case UA_PAGO: {
+      buildCartView(cartView);
+      echo("#PAGO,%d,%ld\n", cartView.unidades, (long)cartView.totalCentavos);
+      say("Pagamento confirmado (simulado): carrinho esvaziado\n");
+      cart.limpar();
+      cartUiObrigado(now + 3500);
+      break;
+    }
+    default:
+      break;
+  }
+  uiTick(true);
+}
+
+static void pollTouch() {
+  static bool estava = false;
+  static uint32_t ultimoToque = 0, ultimaLeituraToque = 0;
+  if (millis() - ultimaLeituraToque < 20) return;  // ~50 leituras/s do GT911
+  ultimaLeituraToque = millis();
+  int x = 0, y = 0;
+  const bool agora = uiGetTouch(x, y);
+  if (agora && !estava && millis() - ultimoToque > 180) {
+    ultimoToque = millis();
+    echo("#T,%d,%d\n", x, y);  // coordenadas do toque (para conferir a calibração pelo PC)
+    if (cartUiNoDiag()) {
+      if (y < 44) {  // topo da tela de diagnóstico = voltar
+        cartUiSairDiag();
+        uiTick(true);
+      }
+    } else if (moduleOk && !searching) {
+      buildCartView(cartView);
+      onUiAction(cartUiToque(x, y, cartView));
+    }
+  }
+  estava = agora;
+}
+
 static void onTag(const yrm100::Tag& t) {
   tagReads++;
   const uint32_t now = millis();
@@ -310,10 +567,13 @@ static void onTag(const yrm100::Tag& t) {
   epcToStr(*e, epc, sizeof epc);
   strncpy(lastEpcStr, epc, sizeof lastEpcStr - 1);
   lastRssiVal = t.rssi;
+  if (ecoLeituras) echo("#R,%s,%d\n", epc, t.rssi);
+  if (tagHook) tagHook(t);
+  onCartEvent(cart.leitura(t.epc, t.epcLen, produtoDaTag(t.epc, t.epcLen), now));
   if (isNew || reappeared) {
-    say("[+] TAG %s  RSSI %d dBm\n", epc, t.rssi);
+    usb("[+] TAG %s  RSSI %d dBm\n", epc, t.rssi);  // presença (diagnóstico); a tela mostra o carrinho
+    echo("#TAG+,%s,%d\n", epc, t.rssi);
     usb("    PC %04X  CRC %04X\n", t.pc, t.crc);
-    ledFlashGreen();
   } else if (verbose) {
     usb("    leitura %s  RSSI %d dBm  (#%lu)\n", epc, t.rssi, (unsigned long)e->reads);
   }
@@ -430,8 +690,6 @@ static void printModuleInfo() {
 }
 
 // ====================== detecção do módulo / baud rate ======================
-enum ProbeResult { PROBE_OK, PROBE_NO_BYTES, PROBE_GARBAGE };
-
 static void openRfidSerial(uint32_t baud) {
   RFID.end();
   RFID.setRxBufferSize(1024);
@@ -509,15 +767,23 @@ static void configureModule() {
   say("  região %u: %s\n", (unsigned)RFID_REGION, setRegion(RFID_REGION) ? "ok" : "FALHOU");
   say("  potência %d dBm: %s\n", RFID_POWER_DBM, setPower(RFID_POWER_DBM) ? "ok" : "FALHOU");
   float p;
-  if (getPower(p)) say("  potência lida de volta: %.2f dBm\n", p);
+  if (getPower(p)) {
+    say("  potência lida de volta: %.2f dBm\n", p);
+    powerDbm = (int)(p + 0.5f);  // mostra (tela e #READY) o que o módulo REALMENTE usa
+  }
+  cart.cfg.autoRemover = CART_AUTO_REMOVER;
+  cart.cfg.ausenciaMs = CART_AUSENCIA_MS;
+  if (cart.cfg.autoRemover) say("  remocao automatica: %lu s sem leitura\n", (unsigned long)(cart.cfg.ausenciaMs / 1000));
+  else say("  remocao automatica: desligada\n");
+  echo("#CFG,%d,%lu\n", (int)cart.cfg.autoRemover, (unsigned long)cart.cfg.ausenciaMs);
 }
 
 // ============================ polling de tags ===============================
 static void startMulti() {
   const uint8_t pl[3] = {0x22, 0xFF, 0xFF};  // 65535 inventários seguidos
   sendCmd(yrm100::CMD_MULTI_POLL, pl, 3);
-  lastPollMs = millis();
-  lastFrameMs = millis();
+  lastPollMs = millis();  // (não mexe em lastFrameMs: senão o aviso de "módulo mudo" nunca dispararia)
+  pollsSent++;
 }
 
 static void stopMulti() {
@@ -554,7 +820,8 @@ static void checkAbsent() {
       e.present = false;
       char epc[2 * yrm100::MAX_EPC + 1];
       epcToStr(e, epc, sizeof epc);
-      say("[-] TAG %s  saiu\n", epc);
+      usb("[-] TAG %s  saiu\n", epc);
+      echo("#TAG-,%s,%lu,%d\n", epc, (unsigned long)e.reads, e.rssiMax);
       usb("    %lu leituras, RSSI máx %d dBm\n", (unsigned long)e.reads, e.rssiMax);
     }
   }
@@ -669,16 +936,79 @@ static const char* resetReasonText(esp_reset_reason_t r) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Diagnóstico do touch: descobre se a tela é capacitiva (GT911 no I2C 33/32) ou
+// resistiva (XPT2046, cuja linha IRQ no GPIO36 vai a 0 quando a tela é pressionada).
+// Envia "#TOUCH,I2C,<endereços>|NENHUM,IRQ36=<n>" a cada 5 s e "#IRQ36,0" ao pressionar.
+// ---------------------------------------------------------------------------
+#if defined(ARDUINO_ARCH_ESP32) && USE_TOUCH
+#include <Wire.h>
+static char touchProbe[80] = "";
+static void probeTouch() {
+  // reset do GT911 com INT baixo -> endereço 0x5D
+  pinMode(21, OUTPUT);
+  digitalWrite(21, LOW);
+  pinMode(25, OUTPUT);
+  digitalWrite(25, LOW);
+  delay(10);
+  digitalWrite(25, HIGH);
+  delay(60);
+  pinMode(21, INPUT);
+  delay(50);
+  Wire.begin(33, 32, 100000);
+  size_t n = snprintf(touchProbe, sizeof touchProbe, "#TOUCH,I2C");
+  int achados = 0;
+  for (uint8_t a = 0x08; a < 0x78 && n < sizeof touchProbe - 8; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      n += snprintf(touchProbe + n, sizeof touchProbe - n, ",%02X", a);
+      achados++;
+    }
+  }
+  if (!achados) n += snprintf(touchProbe + n, sizeof touchProbe - n, ",NENHUM");
+  Wire.end();
+  pinMode(36, INPUT);
+}
+static void reportTouchProbe() {
+  static uint32_t ultimo = 0;
+  static int irqAntes = 1;
+  const int irq = digitalRead(36);
+  if (irq == 0 && irqAntes == 1) echo("#IRQ36,0\n");
+  irqAntes = irq;
+  if (millis() - ultimo >= 5000) {
+    ultimo = millis();
+    echo("%s,IRQ36=%d\n", touchProbe, irq);
+  }
+}
+#else
+static void probeTouch() {}
+static void reportTouchProbe() {}
+#endif
+
 static void announceReady() {
   say("\nPronto! Aproxime uma tag da antena do módulo.\n");
+  echo("#READY,%lu,%d\n", (unsigned long)currentBaud, powerDbm);
   ledWrite(false, false, false);
+  if (startInMulti && !multiMode) {
+    multiMode = true;
+    startMulti();
+    say("modo contínuo (multi-poll) ligado\n");
+  }
+#if RFID_EXPERIMENTO
+  expInicio();
+#endif
 }
+
+#if RFID_EXPERIMENTO
+#include "experimento_alcance.h"
+#endif
 
 void setup() {
 #if !RFID_ON_UART0
   Serial.begin(115200);
   delay(300);
 #endif
+  probeTouch();  // antes do uiInit (que inicializa o touch da LovyanGFX)
   uiInit();
   say("=== SmartCart | teste RFID: ESP32 + YRM100 ===\n");
   say("Ligação: %s (RX=GPIO%d, TX=GPIO%d)\n", RFID_ON_UART0 ? "UART0/P1 - USB ocupado" : "UART2", RFID_RX_PIN,
@@ -740,6 +1070,17 @@ void loop() {
 
   doPolling();
   checkAbsent();
+  pollTouch();
+#if RFID_EXPERIMENTO
+  expTick();
+#else
+  reportTouchProbe();
+#endif
+  for (int i = 0; i < carrinho::MAX_TAGS; i++) {  // remoções automáticas (um evento por chamada)
+    const carrinho::Evento ev = cart.tick(millis());
+    if (ev.tipo == carrinho::EV_NADA) break;
+    onCartEvent(ev);
+  }
 
   // aviso se o módulo parar de responder
   if (millis() - lastFrameMs > 3000 && millis() - lastSilentWarn > 5000 && (pollsSent || multiMode)) {

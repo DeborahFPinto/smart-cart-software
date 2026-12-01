@@ -4,6 +4,8 @@
 //
 // Pinos do display nesta placa (fonte: definições da placa Sunton ESP32-3248S035C):
 //   SCLK=14  MOSI=13  CS=15  DC=2  RST=(ligado ao EN do ESP32)  BL=27
+// Toque capacitivo GT911 (I2C): SDA=33  SCL=32  INT=21  RST=25  (endereço 0x5D ou 0x14; a biblioteca testa os dois)
+//   Ainda não confirmado no hardware: se o toque sair girado/espelhado, ajuste TOUCH_OFFSET_ROTATION (0..7).
 // Se USE_LCD = 0 todas as funções viram "nada" e a biblioteca não é necessária.
 #pragma once
 
@@ -26,12 +28,19 @@
 #ifndef LCD_BRIGHTNESS
 #define LCD_BRIGHTNESS 200
 #endif
+#ifndef USE_TOUCH
+#define USE_TOUCH 1
+#endif
+#ifndef TOUCH_OFFSET_ROTATION
+#define TOUCH_OFFSET_ROTATION 0
+#endif
 
 #define UI_MAX_ROWS 4  // tags exibidas na lista
 
 struct UiRow {
-  char epc[128];
+  char epc[128];      // texto da esquerda (EPC ou nome do produto)
   int rssi;
+  char right[20] = "";  // se não vazio, aparece à direita NO LUGAR da barra de RSSI (ex.: preço)
 };
 
 struct UiState {
@@ -47,6 +56,11 @@ struct UiState {
   char lastEpc[128] = {0};
   int lastRssi = 0;
   const char* hint = "";
+  // Se line1 != nullptr (e o módulo estiver ok), o resumo usa estas linhas em vez do texto padrão.
+  // tom: 0 apagado, 1 verde, 2 amarelo, 3 vermelho, 4 branco
+  const char* line1 = nullptr;
+  const char* line2 = nullptr;
+  int tone1 = 0, tone2 = 0;
 };
 
 #if USE_LCD
@@ -58,6 +72,9 @@ class LGFX : public lgfx::LGFX_Device {
   lgfx::Panel_ST7796 _panel;
   lgfx::Bus_SPI _bus;
   lgfx::Light_PWM _light;
+#if USE_TOUCH
+  lgfx::Touch_GT911 _touch;
+#endif
 
  public:
   LGFX() {
@@ -103,6 +120,27 @@ class LGFX : public lgfx::LGFX_Device {
       _light.config(cfg);
       _panel.setLight(&_light);
     }
+#if USE_TOUCH
+    {
+      auto cfg = _touch.config();
+      cfg.i2c_port = 1;
+      cfg.pin_sda = 33;
+      cfg.pin_scl = 32;
+      cfg.pin_int = -1;  // GPIO21 é o INT do GT911, mas a LovyanGFX só lê quando ele está em 0 e o nível ativo
+                         // depende da config do chip -> lê sempre pelo I2C (pollTouch limita a ~50 Hz)
+      cfg.pin_rst = 25;
+      cfg.i2c_addr = 0x5D;
+      cfg.freq = 400000;
+      cfg.x_min = 0;
+      cfg.x_max = 319;
+      cfg.y_min = 0;
+      cfg.y_max = 479;
+      cfg.offset_rotation = TOUCH_OFFSET_ROTATION;
+      cfg.bus_shared = false;
+      _touch.config(cfg);
+      _panel.setTouch(&_touch);
+    }
+#endif
     setPanel(&_panel);
   }
 };
@@ -224,17 +262,36 @@ void uiLog(const char* msg) {
 }
 
 // -------------------------------- inicialização -----------------------------
+// Redesenha o fundo da tela de diagnóstico e invalida o cache (ao entrar nela vindo de outra tela).
+// comVoltar = o usuário abriu o diagnóstico pelo carrinho (toque no topo volta).
+void uiDiagReset(bool comVoltar) {
+  tft.fillScreen(C_BG);
+  memset(cellKey, 0, sizeof cellKey);
+  tft.fillRect(0, 0, tft.width(), BAR_H, C_BAR);
+  text(8, 3, comVoltar ? "< Voltar" : "SmartCart RFID", C_TEXT, C_BAR, F_BIG);
+  tft.drawFastHLine(0, BAR_H, tft.width(), C_LINE);
+  tft.drawFastHLine(0, LOG_Y0 - 3, tft.width(), C_LINE);
+}
+
 void uiInit() {
   tft.init();
   tft.setRotation(LCD_ROTATION);
   tft.setBrightness(LCD_BRIGHTNESS);
-  tft.fillScreen(C_BG);
-  memset(cellKey, 0, sizeof cellKey);
-  // barra superior (título fixo)
-  tft.fillRect(0, 0, tft.width(), BAR_H, C_BAR);
-  text(8, 3, "SmartCart RFID", C_TEXT, C_BAR, F_BIG);
-  tft.drawFastHLine(0, BAR_H, tft.width(), C_LINE);
-  tft.drawFastHLine(0, LOG_Y0 - 3, tft.width(), C_LINE);
+  uiDiagReset(false);
+}
+
+// true enquanto há um dedo na tela; x/y já na orientação da tela.
+bool uiGetTouch(int& x, int& y) {
+#if USE_TOUCH
+  int32_t tx = 0, ty = 0;
+  if (!tft.getTouch(&tx, &ty)) return false;
+  x = (int)tx;
+  y = (int)ty;
+  return true;
+#else
+  (void)x; (void)y;
+  return false;
+#endif
 }
 
 // ---------------------------------- desenho ---------------------------------
@@ -281,6 +338,12 @@ void uiRender(const UiState& s) {
     c1 = C_BAD;
     snprintf(l2, sizeof l2, "%.48s", s.hint);
     c2 = C_WARN;
+  } else if (s.line1) {
+    const uint16_t tons[] = {C_DIM, C_OK, C_WARN, C_BAD, C_TEXT};
+    snprintf(l1, sizeof l1, "%s", s.line1);
+    snprintf(l2, sizeof l2, "%s", s.line2 ? s.line2 : "");
+    c1 = tons[(unsigned)s.tone1 % 5];
+    c2 = tons[(unsigned)s.tone2 % 5];
   } else if (s.present > 0) {
     snprintf(l1, sizeof l1, s.present == 1 ? "1 tag detectada" : "%d tags detectadas", s.present);
     c1 = C_OK;
@@ -320,11 +383,18 @@ void uiRender(const UiState& s) {
         tft.drawFastHLine(0, y + ROW_H - 1, W, C_LINE);
       }
     }
-    // RSSI + barra
-    snprintf(k, sizeof k, has ? "%d" : "-", has ? s.rows[i].rssi : 0);
+    // RSSI + barra (ou texto à direita, ex.: preço)
+    if (has && s.rows[i].right[0]) {
+      snprintf(k, sizeof k, "T|%s", s.rows[i].right);
+    } else {
+      snprintf(k, sizeof k, has ? "%d" : "-", has ? s.rows[i].rssi : 0);
+    }
     if (cellChanged(CELL_ROW0 + i * 2 + 1, k)) {
       tft.fillRect(300, y, W - 300, ROW_H, C_BG);
-      if (has) {
+      if (has && s.rows[i].right[0]) {
+        textRight(W - 8, y + 6, s.rows[i].right, C_TEXT, C_BG, F_SMALL, 1.25f);
+        tft.drawFastHLine(300, y + ROW_H - 1, W - 300, C_LINE);
+      } else if (has) {
         const int rssi = s.rows[i].rssi;
         char r[24];
         snprintf(r, sizeof r, "%d dBm", rssi);
@@ -357,7 +427,9 @@ void uiRender(const UiState& s) {
 #else  // USE_LCD == 0 -------------------------------------------------------
 
 void uiInit() {}
+void uiDiagReset(bool) {}
 void uiLog(const char*) {}
 void uiRender(const UiState&) {}
+bool uiGetTouch(int&, int&) { return false; }
 
 #endif
