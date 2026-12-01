@@ -11,7 +11,10 @@ Sem Wi-Fi, sem banco de dados.
 | `yrm100_teste/yrm100_teste.ino` | Sketch de teste (abrir na Arduino IDE) |
 | `yrm100_teste/lcd_ui.h` | Tela (LovyanGFX): configuração do display ST7796 + layout |
 | `yrm100_teste/yrm100_proto.h` | Protocolo do YRM100 (C++ puro, reaproveitável no firmware final) |
+| `tools/capturar_tags.py` | Lê as tags pela USB e monta `produtos.json` (EPC, nome, preço) |
 | `test/host_test.cpp` | Testa o protocolo no PC |
+| `test/carrinho_test.cpp` | Testa a lógica do carrinho no PC (agrupamento, remoção automática, ajuste manual) |
+| `tools/analisar_lacunas.py` | A partir de uma gravação de leituras, simula a remoção automática para vários tempos |
 | `test/sim/` | Roda o sketch + tela contra um YRM100 simulado (`run_all.sh`) e gera prévia aproximada da tela |
 
 ## 1. Ligação pelo conector P1 (VIN / TX / RX / GND) = GPIO1 e GPIO3
@@ -37,6 +40,24 @@ Pelo que consegui apurar, nada que danifique o hardware, mas há restrições pr
 
 **Alternativa que mantém o USB livre (recomendada enquanto estiverem depurando):** tire só **5 V (VIN) e GND** do P1 e leve os dados para o conector P3: TXD do módulo → **GPIO35**, RXD do módulo ← **GPIO22**. Basta trocar no topo do `.ino`: `RFID_RX_PIN 35` e `RFID_TX_PIN 22`. O sketch muda sozinho para a UART2 e libera o Serial Monitor com todos os comandos. (A ordem dos pinos do P3 varia entre as fontes que consultei — GND/35/22/21; confira a serigrafia.)
 
+### Alcance e potência (medido em 13/11/2026)
+Com o firmware de diagnóstico (`RFID_EXPERIMENTO` no topo do `.ino` + `python tools/experimento_alcance.py --porta COM16 --reset`), 3 tags paradas a ~15, 35 e 70 cm, módulo alimentado pela USB do notebook:
+
+| Potência | tag perto | tag média | tag a ~70 cm |
+|---|---|---|---|
+| 15 dBm | 39,1 leit/s | 16,2 | — |
+| 18 dBm | 19,7 | 13,7 | 1,3 |
+| **20 dBm** | 12,7 | 4,0 | **4,2** |
+| 22 dBm | 7,7 | 1,3 | 0,5 |
+| 24 dBm | 2,0 | 0,3 | ~0 |
+| 26 dBm | 0,7 | 0,1 | — |
+
+- **Mais potência leu MENOS**, e o RSSI das tags não subiu com a potência: acima de ~20 dBm o módulo não entrega a potência pedida (alimentação pela USB insuficiente; a USB do notebook chegou a desligar a porta durante os testes). Por isso o padrão é **20 dBm**.
+- Região: o módulo é a versão **US** (na região EU não leu nada). Hardware `M100 26dBm V2.01`, firmware `V2.4.9`.
+- Não fizeram diferença: inventário simples × contínuo, eco `#R` na linha do módulo, receptor mais sensível (comando 0xF0; padrão do módulo `02 06 00B0`).
+- Próximo teste: alimentar o **VCC do módulo por um power bank / fonte 5 V ≥ 2 A** (GND comum com o ESP) e repetir a varredura (`RFID_EXPERIMENTO 2`). Se o problema for mesmo alimentação, 24–26 dBm devem passar a ler mais longe que 20.
+- Logs: `medicoes/2026-11-13_alcance_diagnostico.log` e `medicoes/2026-11-13_alcance_potencia.log`.
+
 ### Alimentação
 O módulo transmite em pulsos (até 26 dBm). Se o sketch avisar "BROWNOUT" no motivo do último reset (aparece na tela), reforce o capacitor perto do VCC do módulo (além dos 100 nF + 22 µF do esquemático) ou alimente o módulo direto do power bank com GND comum. Power banks também desligam sozinhos com consumo baixo (risco já listado no plano).
 
@@ -48,9 +69,52 @@ O módulo transmite em pulsos (até 26 dBm). Se o sketch avisar "BROWNOUT" no mo
 4. **Com o fio TXD do módulo desligado**, grave via micro-USB (se falhar, segure BOOT ao iniciar). Depois religue o fio e dê reset.
 5. Aproxime uma tag H9 a **5–15 cm da face da antena cerâmica**, paralela à antena, longe de metal.
 
-**Na tela** (paisagem): barra superior com o estado do módulo (`OK 115200bd 20dBm SIMPLES`), "N tags detectadas", lista de até 4 tags (EPC, RSSI com barra colorida: verde ≥ −55 dBm, amarelo ≥ −70, laranja abaixo) e as últimas linhas do log (`[+]` entrou, `[-]` saiu, diagnósticos). Se o módulo não responder, a tela mostra "MODULO NAO RESPONDE" com a dica do que conferir, e o sketch tenta de novo a cada 5 s sozinho. O LED RGB pisca verde a cada tag nova (vermelho = falha).
+**Na tela** (paisagem): barra superior com o estado do módulo (`OK 115200bd 26dBm SIMPLES`), "N tags detectadas", lista de até 4 tags (EPC, RSSI com barra colorida: verde ≥ −55 dBm, amarelo ≥ −70, laranja abaixo) e as últimas linhas do log (`[+]` entrou, `[-]` saiu, diagnósticos). Se o módulo não responder, a tela mostra "MODULO NAO RESPONDE" com a dica do que conferir, e o sketch tenta de novo a cada 5 s sozinho. O LED RGB pisca verde a cada tag nova (vermelho = falha).
 
 Roteiro sugerido: (1) ver o módulo responder → (2) ler 1 tag → (3) afastar a tag e ver `[-]` → (4) 2–3 tags juntas → (5) variar potência e distância anotando RSSI (no modo UART2: `p15`, `p20`, `p26`; no modo UART0, mude `RFID_POWER_DBM` e regrave) → (6) testar dentro/perto do cesto metálico.
+
+### Lógica do carrinho (`yrm100_teste/carrinho.h`)
+Potência **20 dBm** (`RFID_POWER_DBM`; ver "Alcance e potência") e **sem filtro de sinal**:
+
+- **Adicionar:** basta a tag ser lida **uma vez**. Leituras seguidas da mesma tag não duplicam nada.
+- **Agrupar:** tags do mesmo produto viram **uma linha com quantidade** (ex.: 2 leites = "Leite 1L  [−] 2 [+]"). Tag sem cadastro vira uma linha própria ("Tag XXXXXX", "R$ --").
+- **Remoção automática:** uma tag do carrinho que fica `CART_AUSENCIA_MS` (padrão **10 s**, escolhido pela equipe em 26/11/2026) **sem nenhuma leitura** é considerada fora do cesto; a quantidade da linha cai 1 (e a linha some no 0). Se ela voltar a ser lida, volta ao carrinho. Desligue com `CART_AUTO_REMOVER 0`. O tempo ainda precisa ser validado: veja "Escolher o tempo da remoção automática" abaixo.
+- **Ajuste manual (tela):** **[+]** / **[−]** mudam a quantidade (para leituras que falharam). **[−]** com quantidade 1 (ou **Remover item** no detalhe) pergunta "Remover do carrinho?" → **Sim** remove; não é preciso aproximar nada da antena.
+- **Removido à mão, mas ainda no cesto:** se a tag continuar sendo lida, ela **não volta** (senão a remoção manual seria desfeita na leitura seguinte). Ela volta a valer depois de `CART_AUSENCIA_MS` sem leitura, ou seja, depois de sair do cesto. O pagamento ("Simular pagamento") faz o mesmo com o carrinho inteiro.
+- **Nomes e preços:** preencha `produtos.json` e rode `python3 tools/gerar_produtos_h.py` para gerar `yrm100_teste/produtos.h` (provisório; no produto final a base fica na flash e é sincronizada por Wi-Fi). Para **agrupar** tags num produto, dê o mesmo `"sku"` às entradas: `{"epc": "...", "nome": "Leite 1L", "preco": 5.49, "sku": "LEITE-1L"}`. Sem `"sku"`, cada tag é um produto.
+
+#### Escolher o tempo da remoção automática
+Uma remoção falsa acontece quando um produto **parado** no cesto fica T segundos sem ser lido. Em vez de gravar o firmware com 5, 7 e 10 s, grave as leituras **uma vez** e simule todos os T no PC:
+```
+python tools/medir_rssi.py --porta COM16 --segundos 300 --csv medicoes/cesto_parado.csv   # produtos parados no cesto
+python tools/analisar_lacunas.py medicoes/cesto_parado.csv --tempos 3 5 7 10 15
+```
+O script mostra, por tag, o maior intervalo sem leitura e quantas remoções falsas cada T teria causado. Escolha o menor T sem remoções falsas, com margem, e ajuste `CART_AUSENCIA_MS` no topo do `.ino`. Repita com o cesto metálico e com os produtos em posições ruins (deitados, uns sobre os outros).
+
+**Gravar com o módulo em modo contínuo:** o módulo continua transmitindo enquanto o ESP grava e corrompe a gravação ("Serial data stream stopped"). Desconecte o USB, segure **BOOT**, conecte o USB, solte o BOOT e grave.
+
+### Interface do carrinho (`yrm100_teste/ui_carrinho.h`)
+Tela de toque (GT911) no estilo caixa de supermercado, 480×320:
+
+| Tela | O que tem | Botões |
+|---|---|---|
+| Lista | linhas "nome  [−] qtd [+]  subtotal" (a mais recente em cima), total e nº de itens; setas ▲▼ no rodapé quando há mais de 4 linhas | **[−]**, **[+]**, **Finalizar**; tocar no nome/preço abre o detalhe |
+| Detalhe | nome, preço unitário, quantidade, subtotal, final do EPC, há quanto tempo foi adicionado | **< Voltar**, **Remover item** |
+| Remover? | "Remover do carrinho?" + nome (aparece com [−] em quantidade 1 ou com **Remover item**) | **Cancelar** / **Sim** |
+| Finalizar | total + QR **de demonstração** (não é PIX; o código real virá do backend) | **< Voltar**, **Simular pagamento** |
+| Pagamento aprovado | some sozinha em 3,5 s e esvazia o carrinho | — |
+| Diagnóstico | a tela antiga (leituras, RSSI, log) — toque no status "● RFID" no canto superior direito | **< Voltar** |
+
+Cada toque é ecoado como `#T,<x>,<y>` (aparece no `tools/monitor_carrinho.py`). Se o toque sair espelhado/girado em relação ao desenho, ajuste `TOUCH_OFFSET_ROTATION` (0–7) em `lcd_ui.h`. O GT911 é lido sempre pelo I2C (`pin_int = -1`): com o INT ligado a LovyanGFX só lê quando o GPIO21 está em 0 — suspeita de por que o toque não respondia no 1º teste. Na inicialização o sketch varre o I2C e manda `#TOUCH,I2C,<endereços>` a cada 5 s (5D ou 14 = GT911 encontrado). Itens sem cadastro aparecem como "Tag XXXXXX" e "R$ --" e ficam fora do total (marcados com `*`).
+
+### Cadastrar tags pelo PC (`tools/capturar_tags.py`)
+O sketch manda para o PC uma linha `#TAG+,<EPC>,<RSSI>` quando uma tag entra e `#TAG-,<EPC>,<leituras>,<RSSI máx>` quando sai (e `#READY,<baud>,<dBm>` ao ficar pronto). Funciona **nos dois modos**: no UART0 as linhas saem pelo GPIO1, que chega ao PC e também ao módulo — são só ASCII, sem 0xBB, então o módulo as descarta como o texto de boot (desligue com `UART0_ECHO 0` se suspeitar de interferência).
+
+```
+python3 tools/capturar_tags.py --interativo     # aproxime cada produto e digite nome e preço
+python3 tools/capturar_tags.py                  # só registra os EPCs; preencha produtos.json depois
+```
+Abrir a porta não reinicia o ESP32. No Linux o usuário precisa estar no grupo `dialout`.
 
 ### Ajustes da tela (topo do `.ino`)
 Não consegui validar a tela real; estes parâmetros cobrem os problemas mais prováveis:
@@ -69,7 +133,7 @@ Não consegui validar a tela real; estes parâmetros cobrem os problemas mais pr
 |---|---|
 | "Nenhum byte no RX" | Módulo sem 5 V/GND comum, EN baixo, **TX/RX não cruzados**, ou GPIOs diferentes dos `#define` |
 | "Bytes invalidos" | Baud diferente (o sketch já varre 115200/9600/57600/38400/19200), GND sem referência, fio longo/ruidoso |
-| Responde, mas nunca lê tag | Tag fora de alcance/orientação ruim/sobre metal; suba a potência (26 dBm); confira a região |
+| Responde, mas nunca lê tag | Tag fora de alcance/orientação ruim/sobre metal; confira a região; **potência alta demais para a alimentação** (ver "Alcance e potência") |
 | Lê tag e o ESP reinicia | Brownout (ver Alimentação) |
 | Módulo "some" depois de um tempo | Sleep automático; o sketch já o desliga (comando 0x1D = 0) |
 
@@ -89,6 +153,6 @@ Pegadinhas nos materiais: (a) o "Quick use" rotula `07 D0` como 26 dBm, mas o pr
 
 ## 5. O que foi (e o que não foi) verificado
 
-**Verificado no PC:** o protocolo gera exatamente os bytes dos manuais/repositórios e o parser recupera frames com ruído e checksum errado (`test/host_test.cpp`); o sketch compila e roda de ponta a ponta, **nos dois modos de ligação** (UART0 e UART2), em 6 cenários contra um YRM100 simulado (ligação ok, baud 9600, módulo sem energia, lixo na linha, módulo que liga depois, comandos do Serial Monitor): `test/sim/run_all.sh`. No modo UART0 o teste confirma que o sketch **nunca** escreve no Serial. O conteúdo desenhado na tela também é conferido (tags, RSSI, avisos) e uma prévia aproximada em PNG é gerada.
+**Verificado no PC:** o protocolo gera exatamente os bytes dos manuais/repositórios e o parser recupera frames com ruído e checksum errado (`test/host_test.cpp`); o sketch compila e roda de ponta a ponta, **nos dois modos de ligação** (UART0 e UART2), em 8 cenários contra um YRM100 simulado (ligação ok, baud 9600, módulo sem energia, lixo na linha, módulo que liga depois, comandos do Serial Monitor, carrinho com leitura intermitente e remoção automática, interface de toque com +/−): `test/sim/run_all.sh` (no Windows: `CXX="python -m ziglang c++" bash test/sim/run_all.sh`). A lógica do carrinho tem testes próprios em `test/carrinho_test.cpp`. Em 12/11/2026 o sketch também foi compilado com a toolchain real do ESP32 (core 3.3.12) e a LovyanGFX real. No modo UART0 o teste confirma que o sketch **nunca** escreve no Serial. O conteúdo desenhado na tela também é conferido (tags, RSSI, avisos) e uma prévia aproximada em PNG é gerada.
 
 **Não verificado:** (1) a compilação com a toolchain real do ESP32 e com a **biblioteca LovyanGFX real** — usei uma versão mínima simulada, então nomes de campos da configuração do display podem precisar de ajuste na primeira compilação; (2) a aparência real da tela (fontes, cores, orientação — a prévia usa outra fonte); (3) o comportamento com o hardware. A primeira gravação é o teste definitivo; se algo falhar, mande a mensagem de erro de compilação ou uma foto da tela.

@@ -1,0 +1,69 @@
+# SmartCart — guia para o Claude
+
+Carrinho de supermercado com leitor RFID UHF (projeto da disciplina Oficina de Integração, UTFPR 2026).
+Requisitos (RF01–RF10, RNF01–RNF10) em `docs/SmartCart.md` / `.docx.pdf`. Detalhes de ligação e uso em `README.md`.
+Plano do que falta (Supabase + Edge Functions + Asaas + PWA em Angular, contrato da API, divisão em 4 pessoas): `docs/PLANO_SOFTWARE.md`.
+Responder e comentar código em **português**; identificadores do firmware também em português (`carrinho`, `itens`, `leitura`).
+
+## Hardware
+- **ESP32-3248S035C** (Sunton, ESP32 clássico/WROOM, chip USB-serial CH340): tela ST7796 320x480 SPI
+  (SCLK 14, MOSI 13, CS 15, DC 2, BL 27) + toque capacitivo **GT911** I2C (SDA 33, SCL 32, RST 25, endereço 0x5D,
+  confirmado pelo `#TOUCH,I2C,5D`). LED RGB ativo em nível baixo (R 4, G 16, B 17). Botão BOOT = GPIO0.
+- **YRM100 (YRM1003)**: módulo UHF RFID com antena cerâmica de 2 dBi, protocolo MagicRF M100 (frame `BB … 7E`),
+  115200 baud, potência de 15 a 26 dBm (unidade 0,01 dBm: 26 dBm = `0A 28`).
+- **Ligação atual: UART0** (conector P1: GPIO3 = RX ← TXD do módulo; GPIO1 = TX → RXD do módulo), alimentação VIN 5 V.
+  Neste modo **o USB e o módulo dividem a mesma UART**:
+  - nunca use `Serial.print` no firmware; use `say()` (tela) ou `echo()` (linhas `#...` em ASCII, sem 0xBB e sem bytes ≥ 0x7E);
+  - o PC enxerga o que o ESP **manda** ao módulo (comandos `BB 00 …` e linhas `#...`), mas não as respostas do módulo.
+- Tags: Impinj H9, EPC de 96 bits (`E2004717…`). Lista em `produtos.json`.
+
+## Estado verificado em 12/11/2026 (notebook do Gabriel, Windows)
+- O ESP aparece como **USB-SERIAL CH340 na COM16**. Os scripts em `tools/` usam `--porta /dev/ttyUSB0` por padrão:
+  no Windows, passe `--porta COM16`.
+- Firmware: `yrm100_teste/`. Na inicialização configura região US (0x02), `RFID_POWER_DBM` (20 dBm desde 13/11) e o
+  inventário contínuo (`27 22 FF FF`). Módulo: `M100 26dBm V2.01`, fw `V2.4.9`, versão **US** (na EU não lê nada).
+- Gravar: o módulo em leitura contínua corrompe a gravação; quase sempre é preciso o usuário fazer USB fora →
+  segurar BOOT → USB dentro → soltar. Depois: `arduino-cli upload -p COM16 --input-dir <pasta do .bin>`.
+- A porta USB do notebook já travou o CH340 / desligou a porta com o módulo a 26 dBm (alimentação no limite).
+- Para reiniciar o ESP pela USB: abra a porta com DTR = 0 e dê um pulso de RTS (1 → 0). Abrir a porta normalmente **não** reinicia.
+- Não há g++/gcc neste Windows. Use o zig (instalado via `pip install --user ziglang`), que traz um clang:
+  `CXX="python -m ziglang c++" TMPDIR="$TEMP/simtmp" bash test/sim/run_all.sh` (proto + carrinho + 8 cenários x 2 modos).
+- Compilar para o ESP32 sem abrir a IDE (o arduino-cli vem dentro da Arduino IDE 2; core esp32 3.3.12 e LovyanGFX instalados):
+  `"/c/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32 yrm100_teste`
+  (cerca de 2 min na primeira vez; use `--build-path` fixo para recompilar mais rápido.)
+
+## Estrutura
+| Caminho | Papel |
+|---|---|
+| `yrm100_teste/yrm100_teste.ino` | Sketch principal: detecção do baud, configuração do módulo, polling, eventos, laço |
+| `yrm100_teste/yrm100_proto.h` | Protocolo YRM100 (C++ puro, testado no PC) |
+| `yrm100_teste/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa por produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
+| `yrm100_teste/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, obrigado); só redesenha o que mudou |
+| `yrm100_teste/lcd_ui.h` | Configuração da LovyanGFX + tela de diagnóstico (leituras brutas, RSSI, log) |
+| `yrm100_teste/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
+| `tools/*.py` | PC ↔ ESP pela serial: `capturar_tags`, `medir_rssi` (linhas `#R`), `monitor_carrinho`; `analisar_lacunas` (offline: escolhe `CART_AUSENCIA_MS` a partir de um CSV) |
+| `test/` | Testes do protocolo e do carrinho + simulador que compila o `.ino` real contra shims de Arduino/LovyanGFX |
+| `medicoes/` | CSVs de RSSI de 03/11/2026 (15 e 18 dBm) |
+| `software_antigo/` | Versão anterior (só leitura de tags, 20 dBm, inventário simples). Referência; não mexer |
+
+## Decisões de produto (12/11/2026, Gabriel)
+- **Sem filtro de RSSI**: uma única leitura adiciona o produto. O Gabriel pediu "potência máxima", mas a medição de
+  13/11 mostrou que acima de 20 dBm o módulo lê MENOS (alimentação pela USB não aguenta) -> padrão 20 dBm até
+  testarem com power bank. Detalhes e tabela no README ("Alcance e potência"); diagnóstico: `RFID_EXPERIMENTO` 1/2.
+- Não existe mais "encostar na antena para remover" (nem botão BOOT). Remoção = automática por ausência ou manual na tela ([-] em qtd 1 → "Sim").
+- Tags do mesmo produto (mesmo `"sku"` em `produtos.json`) agrupam numa linha com quantidade.
+- Remoção automática: **10 s** sem leitura (decisão do Gabriel em 26/11/2026; os testes do simulador fixam 7 s via -D).
+- Removido à mão / pago mas ainda lido: a tag fica ignorada até sumir por `CART_AUSENCIA_MS` (senão voltaria na hora).
+
+## Regras do código
+- `carrinho.h` e `yrm100_proto.h` não podem depender do Arduino (são compilados no PC).
+- Arduino IDE gera protótipos automáticos: tipos usados em assinaturas precisam ser declarados **antes da 1ª função** do `.ino`.
+- As fontes da tela (FreeSans e Font2/Font4) só têm ASCII: textos de tela **sem acento** (o log passa por `foldAscii`).
+- Os `#define` de configuração ficam no topo do `.ino` dentro de `#ifndef` (o simulador sobrescreve com `-D`).
+  Cuidado com nomes: um `#define` no `.ino` substitui também `carrinho::NOME` (por isso existe `DIAG_MAX_TAGS`).
+- Ao mudar o comportamento, atualizar o cenário correspondente em `test/sim/sim_test.cpp` e o `README.md`.
+
+## Gravação (Arduino IDE, placa "ESP32 Dev Module", porta COM16)
+O módulo em inventário contínuo transmite sem parar na RX do ESP e atrapalha a gravação ("Serial data stream stopped").
+Desligue o fio TXD do módulo (ou segure BOOT ao conectar o USB), grave e depois religue e dê reset.
+Feche qualquer monitor/script que esteja usando a COM16 antes de gravar.
