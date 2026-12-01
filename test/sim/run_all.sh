@@ -2,17 +2,28 @@
 # Compila o sketch no PC (shim de Arduino + LovyanGFX + módulo simulado) e roda todos os cenários
 # nos dois modos de ligação:
 #   uart0 = padrão do sketch (GPIO3/GPIO1, USB ocupado)    usb = GPIO35/GPIO22 (Serial Monitor livre)
-# Gera também previews aproximados da tela (PNG) se o Python tiver o Pillow.
+# Roda também os testes do protocolo e da lógica do carrinho.
+# Gera previews aproximados da tela (PNG) se o Python tiver o Pillow.
+# Compilador: CXX (padrão g++). No Windows sem g++:  CXX="python -m ziglang c++" bash test/sim/run_all.sh
 set -e
 cd "$(dirname "$0")"
+CXX="${CXX:-g++}"
 OUT="${TMPDIR:-/tmp}/yrm100_sim"
 mkdir -p "$OUT"
 FLAGS="-std=c++17 -Wall -Wextra -Wno-unused-function -Wno-format-security -I. -I../../yrm100_teste"
-g++ $FLAGS sim_test.cpp -o "$OUT/sim_uart0"
-g++ $FLAGS -DRFID_RX_PIN=35 -DRFID_TX_PIN=22 sim_test.cpp -o "$OUT/sim_usb"
+# Os cenários contam com a remoção automática em 7 s (fixo aqui, para não depender do padrão do sketch).
+FLAGS="$FLAGS -DCART_AUSENCIA_MS=7000 -DCART_AUTO_REMOVER=1"
+$CXX -std=c++17 -Wall -Wextra -I../../yrm100_teste ../host_test.cpp -o "$OUT/host_test"
+$CXX -std=c++17 -Wall -Wextra -I../../yrm100_teste ../carrinho_test.cpp -o "$OUT/carrinho_test"
+$CXX $FLAGS sim_test.cpp -o "$OUT/sim_uart0"
+$CXX $FLAGS -DRFID_RX_PIN=35 -DRFID_TX_PIN=22 sim_test.cpp -o "$OUT/sim_usb"
 rc=0
+"$OUT/host_test" > "$OUT/host_test.log" 2>&1 || rc=1
+printf "%-6s " "proto"; tail -n 1 "$OUT/host_test.log"
+"$OUT/carrinho_test" > "$OUT/carrinho_test.log" 2>&1 || rc=1
+printf "%-6s " "cart"; tail -n 1 "$OUT/carrinho_test.log"
 for mode in uart0 usb; do
-  for n in 1 2 3 4 5 6; do
+  for n in 1 2 3 4 5 6 7 8; do
     "$OUT/sim_$mode" $n "$OUT/$mode$n" > "$OUT/$mode.$n.log" 2>&1 || rc=1
     printf "%-6s " "$mode"; tail -n 1 "$OUT/$mode.$n.log"
   done

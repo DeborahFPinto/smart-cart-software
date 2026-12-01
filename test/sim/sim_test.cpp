@@ -3,6 +3,7 @@
 //   USB   : -DRFID_RX_PIN=35 -DRFID_TX_PIN=22  (UART2; Serial Monitor livre)
 //   UART0 : padrão do sketch (RX=3, TX=1; o sketch NÃO pode imprimir no Serial)
 //   ./sim_test <cenario> [prefixo_snapshot]
+#include <tuple>
 #include "Arduino.h"
 #include "LovyanGFX.hpp"
 #include "../../yrm100_teste/yrm100_teste.ino"
@@ -17,11 +18,36 @@ static void expectTrue(const char* what, bool cond) {
   printf("\n  [%s] %s\n", cond ? "ok" : "FALHOU", what);
   if (!cond) fails++;
 }
+// screenHas: o texto apareceu na tela em ALGUM momento.  screenNow: o texto está visível AGORA.
 static bool screenHas(const char* text) {
   for (auto& o : lgfx::g_ops)
     if (o.kind == "text" && o.s.find(text) != std::string::npos) return true;
   return false;
 }
+static bool screenNow(const char* text) {
+  for (auto& o : lgfx::g_visible)
+    if (o.s.find(text) != std::string::npos) return true;
+  return false;
+}
+// visível agora FORA do cabeçalho (o cabeçalho mostra avisos como "- Tag X removido")
+static bool bodyNow(const char* text) {
+  for (auto& o : lgfx::g_visible)
+    if (o.y >= 44 && o.s.find(text) != std::string::npos) return true;
+  return false;
+}
+// RSSI recebido para um valor de cenário (dado a 15 dBm), com o módulo na potência configurada
+static int R(int rssi15) { return rssi15 + SIM_RSSI_OFFSET; }
+static std::string fmt(const char* f, ...) {
+  char b[160];
+  va_list ap;
+  va_start(ap, f);
+  vsnprintf(b, sizeof b, f, ap);
+  va_end(ap);
+  return b;
+}
+// toques simulados na tela: (instante, x, y), cada um dura 120 ms
+static std::deque<std::tuple<uint32_t, int, int>> touchScript;
+static uint32_t touchUpAt = 0;
 
 static std::vector<uint8_t> epcN(uint8_t n) {
   std::vector<uint8_t> e(12, 0);
@@ -33,10 +59,22 @@ static std::vector<uint8_t> epcN(uint8_t n) {
 static void runFor(uint32_t ms) {
   const uint32_t end = g_now + ms;
   while (g_now < end) {
+    if (!touchScript.empty() && std::get<0>(touchScript.front()) <= g_now) {
+      lgfx::g_touchDown = true;
+      lgfx::g_touchX = std::get<1>(touchScript.front());
+      lgfx::g_touchY = std::get<2>(touchScript.front());
+      touchUpAt = g_now + 120;
+      touchScript.pop_front();
+    }
+    if (lgfx::g_touchDown && g_now >= touchUpAt) lgfx::g_touchDown = false;
     loop();
     g_now++;
     sim_tick();
   }
+}
+
+static void runUntil(uint32_t t) {
+  if (t > g_now) runFor(t - g_now);
 }
 
 static const char* snapPrefix = nullptr;
@@ -58,31 +96,49 @@ int main(int argc, char** argv) {
 
   switch (sc) {
     case 1:  // normal: duas tags entram e saem
-      printf("== Cenário 1: ligação ok, 115200 baud, 2 tags entram/saem ==\n");
-      sim.field = {{epcN(1), -55, 6000, 9000}, {epcN(2), -62, 7000, 12000}};
+      printf("== Cenário 1: ligação ok, 115200 baud, tag forte (-55) e fraca (-75) entram; somem -> saem sozinhas ==\n");
+      sim.powerCentiDbm = 2000;  // começa diferente para provar que o sketch ajusta
+      sim.field = {{epcN(1), -55, 6000, 9000}, {epcN(2), -75, 7000, 12000}};
       setup();
-      runFor(8500);
+      runUntil(8500);
       snap("duas_tags");
-      expectTrue("tela mostra a tag 1", screenHas("E20000000000000000000001"));
-      expectTrue("tela mostra a tag 2", screenHas("E20000000000000000000002"));
-      expectTrue("tela mostra '2 tags detectadas'", screenHas("2 tags detectadas"));
-      expectTrue("tela mostra o RSSI -55 dBm", screenHas("-55 dBm"));
-      runFor(7500);
+      expectTrue("tela lista as tags 1 e 2 (sem cadastro)", screenNow("Tag 000001") && screenNow("Tag 000002"));
+      expectTrue("tela mostra '2 itens'", screenNow("2 itens"));
+      expectTrue("tela mostra preço não cadastrado", screenNow("R$ --"));
+      runUntil(18500);  // t=18,5 s: tag 1 sumiu em 9 s -> sai em 9+7 s; tag 2 sumiu em 12 s -> sai em 19 s
       snap("fim");
       expect("módulo detectado", "Módulo respondeu a 115200");
       expect("versão lida", "M100 26dBm V1.0");
       expect("sleep desligado", "sleep automático desligado: ok");
-      expect("potência ajustada", "potência 20 dBm: ok");
-      expect("tag 1 entrou", "[+] TAG E20000000000000000000001  RSSI -55 dBm");
-      expect("tag 2 entrou", "[+] TAG E20000000000000000000002  RSSI -62 dBm");
-      expect("tag 1 saiu", "[-] TAG E20000000000000000000001  saiu");
-      expect("tag 2 saiu", "[-] TAG E20000000000000000000002  saiu");
-      expectTrue("módulo ficou com 20 dBm (2000 centi-dBm)", sim.powerCentiDbm == 2000);
+      { char m[40]; snprintf(m, sizeof m, "potência %d dBm: ok", RFID_POWER_DBM); expect("potência ajustada", m); }
+      expect("começou no modo contínuo", "modo contínuo (multi-poll) ligado");
+      expectTrue("módulo simulado ficou em multi-poll", sim.multi);
+      expect("tag 1 (-55 dBm) adicionada", "[+] Tag 000001  R$ --");
+      expect("tag 2 (-75 dBm: sem filtro de sinal) adicionada", "[+] Tag 000002  R$ --");
+      expectTrue("módulo ficou com a potência configurada", sim.powerCentiDbm == RFID_POWER_DBM * 100);
       expectTrue("região US (2) configurada", sim.region == 2);
       expectTrue("sleep do módulo = 0", sim.idleMinutes == 0);
-      expectTrue("tag 1 anunciada UMA vez só", g_out.find("[+] TAG E20000000000000000000001") ==
-                                                  g_out.rfind("[+] TAG E20000000000000000000001"));
-      expectTrue("tela voltou a 'Aproxime uma tag' no fim", screenHas("Aproxime uma tag"));
+      expectTrue("tag 1 adicionada UMA vez só (3 s lida sem parar)",
+                 g_out.find("[+] Tag 000001") == g_out.rfind("[+] Tag 000001"));
+      expect("tag 1 saiu sozinha (7 s sem leitura)", "[auto] Tag 000001 saiu do carrinho (7 s sem leitura)");
+      expect("tag 2 ainda não (só 6,5 s sem leitura)", "[auto] Tag 000002", false);
+      expectTrue("tela volta a '1 item' com a tag 2", bodyNow("1 item") && bodyNow("Tag 000002") && !bodyNow("Tag 000001"));
+      {
+        // Eco para o PC: no modo UART0 sai na linha do módulo; no UART2 sai no USB (g_out).
+        const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+        { char r[40]; snprintf(r, sizeof r, "#READY,115200,%d\n", RFID_POWER_DBM);
+          expectTrue("eco #READY", ch.find(r) != std::string::npos); }
+        expectTrue("eco #R (cada leitura)", ch.find(fmt("#R,E20000000000000000000001,%d\n", R(-55))) != std::string::npos);
+        expectTrue("eco #TAG+ da tag 1", ch.find(fmt("#TAG+,E20000000000000000000001,%d\n", R(-55))) != std::string::npos);
+        expectTrue("eco #TAG+ da tag 2", ch.find(fmt("#TAG+,E20000000000000000000002,%d\n", R(-75))) != std::string::npos);
+        expectTrue("eco #TAG- da tag 1", ch.find("#TAG-,E20000000000000000000001,") != std::string::npos);
+        expectTrue("eco #ADD da tag 1", ch.find(fmt("#ADD,E20000000000000000000001,%d,1\n", R(-55))) != std::string::npos);
+        expectTrue("eco #ADD da tag 2", ch.find(fmt("#ADD,E20000000000000000000002,%d,1\n", R(-75))) != std::string::npos);
+        expectTrue("eco #AUTO da tag 1", ch.find("#AUTO,E20000000000000000000001,7000,0\n") != std::string::npos);
+        expectTrue("eco #CFG", ch.find(fmt("#CFG,1,%d\n", CART_AUSENCIA_MS)) != std::string::npos);
+        expectTrue("módulo simulado não viu nenhum frame inválido por causa do eco",
+                   sim.rxParser.badChecksum == 0 && sim.rxParser.badFraming == 0);
+      }
       break;
 
     case 2:  // módulo falando a 9600
@@ -93,7 +149,7 @@ int main(int argc, char** argv) {
       runFor(10000);
       expect("tentou outro baud", "tentando 9600 baud");
       expect("achou a 9600", "Módulo respondeu a 9600 baud");
-      expect("leu a tag", "[+] TAG E20000000000000000000007");
+      expect("adicionou a tag", "[+] Tag 000007");
       break;
 
     case 3:  // módulo sem energia / fios soltos
@@ -127,7 +183,7 @@ int main(int argc, char** argv) {
       runFor(30000);
       expect("primeiro falha", "O módulo NÃO respondeu");
       expect("depois conecta sozinho", "Módulo respondeu a 115200");
-      expect("e lê a tag", "[+] TAG E20000000000000000000009");
+      expect("e adiciona a tag", "[+] Tag 000009");
       break;
 
     case 6:  // comandos pelo Serial Monitor (só no modo UART2)
@@ -135,6 +191,7 @@ int main(int argc, char** argv) {
       printf("== Cenário 6: não se aplica no modo UART0 (sem Serial Monitor) ==\n");
 #else
       printf("== Cenário 6: comandos do Serial Monitor ==\n");
+      startInMulti = false;  // o roteiro abaixo começa no modo simples (p26 exige modo simples)
       sim.field = {{epcN(3), -58, 3000, 30000}};
       sim.usbScript = {{6000, "p26"}, {6500, "m"}, {9000, "l"}, {9500, "s"}, {10000, "m"},
                        {11000, "i"}, {11500, "d"}, {12000, "h"}, {12500, "xyz"}, {13000, "p99"}};
@@ -152,13 +209,119 @@ int main(int argc, char** argv) {
       expect("ajuda", "Comandos: h ajuda");
       expect("comando inválido", "comando desconhecido: 'xyz'");
       expect("potência inválida", "Use p15 .. p26");
-      expectTrue("tela mostra o modo CONTINUO em algum momento", screenHas("CONTINUO"));
 #endif
       break;
+
+    case 7: {  // carrinho: leitura única adiciona; leitura intermitente não remove; ausência remove
+      printf("== Cenário 7: adicionar com 1 leitura, lacunas < %d ms, remoção automática ==\n", CART_AUSENCIA_MS);
+      // A = aparece por um instante (1 inventário), volta 4 s depois (não duplica), some -> sai em +7 s,
+      //     depois aparece de novo por um instante -> volta ao carrinho
+      // B = leitura intermitente com buracos de 4-5 s: nunca sai
+      // C = parado no cesto, lido sem parar
+      sim.field = {
+          {epcN(0xA), -70, 5000, 5040},  {epcN(0xA), -70, 9000, 9500},  {epcN(0xA), -70, 19000, 19040},
+          {epcN(0xB), -74, 6000, 8000},  {epcN(0xB), -74, 12000, 14000}, {epcN(0xB), -74, 19000, 60000},
+          {epcN(0xC), -60, 7000, 60000},
+      };
+      setup();
+      runUntil(10000);
+      snap("carrinho_3_itens");
+      expect("A adicionado com uma leitura só", "[+] Tag 00000A");
+      expect("B adicionado", "[+] Tag 00000B");
+      expect("C adicionado", "[+] Tag 00000C");
+      expectTrue("tela mostra '3 itens'", bodyNow("3 itens"));
+      expectTrue("A visto de novo em 9 s NÃO duplica", g_out.find("[+] Tag 00000A") == g_out.rfind("[+] Tag 00000A"));
+      runUntil(16000);  // A: última leitura ~9,5 s -> sai em ~16,5 s
+      expect("A ainda no carrinho em 16 s", "[auto] Tag 00000A", false);
+      runUntil(17000);
+      expect("A saiu sozinho", "[auto] Tag 00000A saiu do carrinho (7 s sem leitura)");
+      expectTrue("tela mostra '2 itens'", bodyNow("2 itens") && !bodyNow("Tag 00000A"));
+      runUntil(20000);
+      expectTrue("A voltou com uma leitura só", g_out.find("[+] Tag 00000A") != g_out.rfind("[+] Tag 00000A"));
+      expectTrue("tela mostra '3 itens'", bodyNow("3 itens"));
+      runUntil(30000);
+      expect("B (buracos de 4-5 s) nunca saiu", "[auto] Tag 00000B", false);
+      expect("C nunca saiu", "[auto] Tag 00000C", false);
+      expectTrue("B adicionado uma vez só", g_out.find("[+] Tag 00000B") == g_out.rfind("[+] Tag 00000B"));
+      snap("fim");
+      const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+      expectTrue("eco #AUTO de A", ch.find("#AUTO,E2000000000000000000000A,") != std::string::npos);
+      break;
+    }
+
+    case 8: {  // interface de toque completa
+      printf("== Cenário 8: interface de toque (+/-, remover com 'Sim', detalhe, finalizar, pagar) ==\n");
+      // As duas tags ficam no cesto (lidas sem parar) o tempo todo.
+      sim.field = {{epcN(1), -60, 5000, 60000}, {epcN(2), -62, 6000, 60000}};
+      // 1ª linha da lista (y 44..93) = a mais recente (tag 2). Com preços "R$ --" (70 px no shim): [-] x 266..310, [+] x 346..390.
+      touchScript = {
+          {10000, 368, 68},   // [+] na tag 2 -> qtd 2
+          {11000, 288, 68},   // [-] -> qtd 1
+          {12000, 288, 68},   // [-] com qtd 1 -> "Remover do carrinho?"
+          {13000, 100, 280},  // [Cancelar]
+          {14000, 288, 68},   // [-] de novo
+          {15000, 350, 280},  // [Sim] -> remove (a tag 2 continua no cesto e não pode voltar)
+          {18000, 100, 68},   // toca no nome (agora a 1ª linha é a tag 1) -> detalhe
+          {19000, 90, 280},   // [< Voltar]
+          {20000, 400, 280},  // [Finalizar]
+          {21000, 320, 280},  // [Simular pagamento]
+          {27000, 440, 20},   // toca no status do topo -> diagnóstico
+          {28000, 100, 20},   // toca no topo do diagnóstico -> volta
+      };
+      setup();
+      runUntil(9000);
+      snap("lista");
+      expectTrue("lista com 2 itens", bodyNow("2 itens") && bodyNow("Tag 000001") && bodyNow("Tag 000002"));
+      expectTrue("botão Finalizar e sem o antigo 'Remover'", bodyNow("Finalizar") && !bodyNow("Remover"));
+      runUntil(10500);
+      snap("qtd_2");
+      expect("+ aumentou a quantidade", "Tag 000002: qtd 2");
+      expectTrue("rodapé conta 3 itens", bodyNow("3 itens"));
+      runUntil(11500);
+      expect("- diminuiu a quantidade", "Tag 000002: qtd 1");
+      runUntil(12500);
+      snap("confirma");
+      expectTrue("- com qtd 1 pergunta", bodyNow("Remover do carrinho?") && bodyNow("Tag 000002") && bodyNow("Sim"));
+      expect("ainda não removeu", "[-] Tag 000002 removido", false);
+      runUntil(13500);
+      expectTrue("Cancelar volta à lista com 2 itens", bodyNow("2 itens") && bodyNow("Tag 000002"));
+      runUntil(15500);
+      expect("Sim removeu", "[-] Tag 000002 removido");
+      expectTrue("lista com 1 item", bodyNow("1 item") && !bodyNow("Tag 000002"));
+      runUntil(17500);
+      expectTrue("tag 2 continua sendo lida mas NÃO volta",
+                 g_out.find("[+] Tag 000002") == g_out.rfind("[+] Tag 000002") && bodyNow("1 item"));
+      runUntil(18500);
+      snap("detalhe");
+      expectTrue("detalhe da tag 1", bodyNow("Tag 000001") && bodyNow("Quantidade: 1") && bodyNow("Remover item"));
+      runUntil(19500);
+      expectTrue("voltou à lista", bodyNow("1 item") && bodyNow("Finalizar"));
+      runUntil(20500);
+      snap("finalizar");
+      expectTrue("tela finalizar", bodyNow("Sua compra") && bodyNow("Simular pagamento"));
+      runUntil(21500);
+      snap("obrigado");
+      expectTrue("pagamento aprovado", bodyNow("Pagamento aprovado!"));
+      runUntil(26500);
+      expectTrue("depois do pagamento: carrinho vazio (as tags pagas continuam no cesto e não voltam)",
+                 bodyNow("Carrinho vazio"));
+      runUntil(27500);
+      snap("diagnostico");
+      expectTrue("diagnóstico aberto", screenNow("< Voltar"));
+      runUntil(28500);
+      expectTrue("voltou do diagnóstico", bodyNow("Carrinho vazio") && !screenNow("< Voltar"));
+      const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+      expectTrue("eco #QTD", ch.find("#QTD,E20000000000000000000002,2\n") != std::string::npos);
+      expectTrue("eco #DEL", ch.find("#DEL,E20000000000000000000002\n") != std::string::npos);
+      expectTrue("eco #PAGO", ch.find("#PAGO,1,") != std::string::npos);
+      expectTrue("eco #T (toque)", ch.find("#T,368,68\n") != std::string::npos);
+      break;
+    }
   }
 
   // Verificações gerais (todos os cenários)
   expectTrue("nenhum texto passou da borda da tela (estimativa)", lgfx::g_overflow == 0);
+  if (lgfx::g_overflow) printf("     1º texto fora da tela: \"%s\"\n", lgfx::g_overflowText.c_str());
 #if RFID_ON_UART0
   expectTrue("modo UART0: o sketch NUNCA imprimiu no Serial (senão corromperia o módulo)", g_serialPrints == 0);
 #endif

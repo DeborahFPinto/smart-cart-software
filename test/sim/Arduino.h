@@ -17,7 +17,11 @@
 #define HIGH 1
 #define LOW 0
 #define OUTPUT 1
+#define INPUT 0
+#define INPUT_PULLUP 2
 #define SERIAL_8N1 0x800001c
+// Deslocamento aplicado ao RSSI dos cenários (o carrinho não usa mais RSSI; só aparece nos ecos #R/#TAG+/#ADD).
+#define SIM_RSSI_OFFSET (-2)
 
 // ------------------------------- tempo virtual ------------------------------
 inline uint32_t g_now = 0;
@@ -34,6 +38,9 @@ inline void delay(uint32_t ms) {
 }
 inline void pinMode(int, int) {}
 inline void digitalWrite(int, int) { g_ledWrites++; }
+// Botão BOOT (GPIO0) simulado: g_btnPressedUntil > g_now => apertado (nível baixo)
+inline uint32_t g_btnPressedUntil = 0;
+inline int digitalRead(int pin) { return (pin == 0 && g_now < g_btnPressedUntil) ? LOW : HIGH; }
 
 // ---------------------------------- String ----------------------------------
 class String {
@@ -61,7 +68,7 @@ class String {
 // ----------------------------- YRM100 simulado ------------------------------
 struct SimTag {
   std::vector<uint8_t> epc;
-  int8_t rssi;
+  int8_t rssi;  // RSSI que a tag teria com o módulo a 15 dBm (ver simInventory)
   uint32_t from, to;  // presente no campo entre [from, to) ms
 };
 
@@ -80,6 +87,7 @@ struct SimModule {
   std::deque<std::pair<uint32_t, uint8_t>> out;  // (instante de liberação, byte)
   yrm100::Parser rxParser;
   std::deque<std::pair<uint32_t, std::string>> usbScript;  // (instante, linha digitada)
+  std::deque<uint32_t> buttonScript;                        // instantes em que o BOOT é apertado (150 ms)
 };
 inline SimModule sim;
 
@@ -97,7 +105,9 @@ inline void simInventory(uint32_t delayMs) {
   bool any = false;
   for (auto& t : sim.field) {
     if (g_now >= t.from && g_now < t.to) {
-      std::vector<uint8_t> pl = {(uint8_t)t.rssi, 0x34, 0x00};
+      // RSSI do cenário = valor a 15 dBm; o recebido sobe 1 dB por dB de potência a mais
+      const int rssi = t.rssi + SIM_RSSI_OFFSET;
+      std::vector<uint8_t> pl = {(uint8_t)(int8_t)rssi, 0x34, 0x00};
       pl.insert(pl.end(), t.epc.begin(), t.epc.end());
       pl.push_back(0x16);
       pl.push_back(0x3D);
@@ -151,6 +161,7 @@ inline void simHandleCommand(const yrm100::Frame& f) {
 }
 
 inline int g_serialPrints = 0;  // chamadas de print/printf no objeto Serial (USB)
+inline std::string g_linkTx;    // bytes enviados pelo ESP na UART do módulo (no modo UART0 o PC também vê)
 
 // Uma só classe para Serial (UART0/USB) e Serial2. begin(baud) = uso como USB;
 // begin(baud, cfg, rx, tx) = ligada ao módulo simulado.
@@ -182,6 +193,7 @@ struct HardwareSerial {
   }
   size_t write(uint8_t b) { return write(&b, 1); }
   size_t write(const uint8_t* p, size_t n) {
+    if (linkMode) g_linkTx.append((const char*)p, n);  // tudo que sai na linha TX do módulo
     if (!linkOk()) return n;  // fios soltos / baud errado: o módulo não entende nada
     for (size_t i = 0; i < n; i++)
       if (sim.rxParser.feed(p[i])) simHandleCommand(sim.rxParser.frame());
@@ -204,6 +216,11 @@ inline void sim_tick() {
   if (sim.multi && simPowered() && g_now >= sim.nextMulti) {
     simInventory(0);
     sim.nextMulti = g_now + 40;
+  }
+  // botão BOOT
+  while (!sim.buttonScript.empty() && sim.buttonScript.front() <= g_now) {
+    g_btnPressedUntil = g_now + 150;
+    sim.buttonScript.pop_front();
   }
   // script de comandos digitados no Serial Monitor
   while (!sim.usbScript.empty() && sim.usbScript.front().first <= g_now) {
