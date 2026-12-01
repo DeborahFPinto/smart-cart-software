@@ -1,0 +1,12 @@
+# Gerados pela compilacao (Arduino IDE / arduino-cli / PlatformIO)
+build/
+.pio/
+
+# Python
+__pycache__/
+*.pyc
+
+# Segredos (chaves do Asaas, do Supabase etc.) nunca vao para o git
+.env
+.env.*
+!.env.example
