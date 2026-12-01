@@ -1,7 +1,9 @@
 # SmartCart — guia para o Claude
 
 Carrinho de supermercado com leitor RFID UHF (projeto da disciplina Oficina de Integração, UTFPR 2026).
-Requisitos (RF01–RF10, RNF01–RNF10) em `docs/SmartCart.md` / `.docx.pdf`. Detalhes de ligação e uso em `README.md`.
+Requisitos (RF01–RF10, RNF01–RNF10) em `docs/SmartCart.md`. Detalhes de ligação e uso em `README.md`.
+**Repositório:** todo o software fica aqui, em `smart-cart-software`. A pasta vizinha `smart-cart` é só o site (GitHub Pages):
+não criar arquivos de software lá (o projeto foi migrado de lá em 30/11/2026).
 Plano do que falta (Supabase + Edge Functions + Asaas + PWA em Angular, contrato da API, divisão em 4 pessoas): `docs/PLANO_SOFTWARE.md`.
 Responder e comentar código em **português**; identificadores do firmware também em português (`carrinho`, `itens`, `leitura`).
 
@@ -40,11 +42,15 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 | `yrm100_teste/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa por produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
 | `yrm100_teste/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, obrigado); só redesenha o que mudou |
 | `yrm100_teste/lcd_ui.h` | Configuração da LovyanGFX + tela de diagnóstico (leituras brutas, RSSI, log) |
+| `yrm100_teste/experimento_alcance.h` | Diagnóstico de alcance (só entra com `RFID_EXPERIMENTO` 1 ou 2); no PC: `tools/experimento_alcance.py` |
 | `yrm100_teste/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
 | `tools/*.py` | PC ↔ ESP pela serial: `capturar_tags`, `medir_rssi` (linhas `#R`), `monitor_carrinho`; `analisar_lacunas` (offline: escolhe `CART_AUSENCIA_MS` a partir de um CSV) |
 | `test/` | Testes do protocolo e do carrinho + simulador que compila o `.ino` real contra shims de Arduino/LovyanGFX |
-| `medicoes/` | CSVs de RSSI de 03/11/2026 (15 e 18 dBm) |
-| `software_antigo/` | Versão anterior (só leitura de tags, 20 dBm, inventário simples). Referência; não mexer |
+| `medicoes/` | CSVs de RSSI de 03/11/2026 (15 e 18 dBm) e logs de alcance/potência de 13/11/2026 |
+| `docs/` | Proposta (`SmartCart.md`), plano (`PLANO_SOFTWARE.md`, só em .md) e manuais do hardware em PDF |
+
+A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commit `21f0901`.
+`build/`, `__pycache__/`, `.env` e `segredos.h` ficam fora do git (`.gitignore`).
 
 ## Decisões de produto (12/11/2026, Gabriel)
 - **Sem filtro de RSSI**: uma única leitura adiciona o produto. O Gabriel pediu "potência máxima", mas a medição de
@@ -53,7 +59,16 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 - Não existe mais "encostar na antena para remover" (nem botão BOOT). Remoção = automática por ausência ou manual na tela ([-] em qtd 1 → "Sim").
 - Tags do mesmo produto (mesmo `"sku"` em `produtos.json`) agrupam numa linha com quantidade.
 - Remoção automática: **10 s** sem leitura (decisão do Gabriel em 26/11/2026; os testes do simulador fixam 7 s via -D).
+  Até 30/11/2026, esse valor ainda não tinha sido compilado para o ESP32 nem gravado na placa (que está com 7 s).
 - Removido à mão / pago mas ainda lido: a tag fica ignorada até sumir por `CART_AUSENCIA_MS` (senão voltaria na hora).
+
+## Próxima fase (decidida em 26/11/2026; nada implementado ainda)
+- Supabase (PostgreSQL + Edge Functions) e Asaas (PIX, desenvolver só no sandbox).
+- PWA do admin em **Angular** + Angular Material + supabase-js + `@angular/pwa`, em `admin/`, hospedado na Vercel.
+  Precisa ser PWA (RF05). Componentes standalone + signals e `async/await`; RxJS só o mínimo.
+- Robô no GitHub Actions faz uma consulta só de leitura a cada 2 dias, para o Supabase Free não pausar.
+- A chave do Asaas e a `service_role` ficam só nas Edge Functions: nunca no firmware, no PWA nem no git.
+- O contrato da API está na seção 4 do plano; se ele mudar, atualizar o plano também.
 
 ## Regras do código
 - `carrinho.h` e `yrm100_proto.h` não podem depender do Arduino (são compilados no PC).
