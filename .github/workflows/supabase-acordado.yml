@@ -1,0 +1,25 @@
+name: Supabase acordado
+# O plano Free do Supabase pausa o projeto depois de 7 dias sem requisição ao banco.
+# A cada 2 dias, chama a função ping() (só lê a hora; não muda nada no banco).
+# Precisa dos secrets SUPABASE_URL e SUPABASE_ANON_KEY (chave PÚBLICA sb_publishable_...) em
+# Settings -> Secrets and variables -> Actions. Também dá para rodar à mão na aba Actions.
+on:
+  schedule:
+    - cron: "0 12 */2 * *"   # 12h UTC (9h em Brasília), a cada 2 dias
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar ping()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Cadastre os secrets SUPABASE_URL e SUPABASE_ANON_KEY no repositório."
+            exit 1
+          fi
+          curl -fsS -X POST "$SUPABASE_URL/rest/v1/rpc/ping" -H "apikey: $SUPABASE_ANON_KEY"
+          echo

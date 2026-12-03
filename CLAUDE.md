@@ -6,7 +6,10 @@ Requisitos (RF01–RF10, RNF01–RNF10) em `docs/SmartCart.md`. Detalhes de liga
 não criar arquivos de software lá (o projeto foi migrado de lá em 30/11/2026).
 Supabase: projeto **`smart-cart-db`**, ref `inyfohkrnmkoxtohldil` (região sa-east-1), chaves novas (`sb_publishable_…`/`sb_secret_…`).
 URL, chaves e senha do banco ficam em `Oficina_2/.env` (fora do repositório; nunca copiar para dentro dele nem imprimir).
-O projeto antigo `igiqjcgsqpogutelbfzo` não é usado. O banco foi criado do zero em 03/12/2026: tudo é criado por migrations em `supabase/migrations/` (sem Docker: `npx supabase db push`).
+O projeto antigo `igiqjcgsqpogutelbfzo` não é usado. O banco foi criado do zero em 03/12/2026: tudo é criado por migrations em `supabase/migrations/`.
+Aplicar migrations: `python tools/aplicar_migrations.py --testar` (via `npx supabase db query --remote`, API de gerenciamento:
+sem Docker e sem senha; a senha do `.env` foi recusada em 03/12). No CLI 3 todo comando de banco precisa de `--remote`;
+escrita em projeto hospedado exige `--yes` (o CLI pede confirmação do usuário em modo agente). Ver `supabase/README.md`.
 Plano do que falta (Supabase + Edge Functions + Asaas + PWA em Angular, contrato da API, divisão em 4 pessoas): `docs/PLANO_SOFTWARE.md`.
 Ordem de implementação (fases 0–12, uma branch por fase, "Pronto quando" de cada uma): `docs/PLANO_IMPLEMENTACAO.md`;
 branches e commits: `docs/FLUXO_GIT.md`. Trabalhar sempre na branch da fase, nunca direto na `main`.

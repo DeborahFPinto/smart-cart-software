@@ -129,34 +129,40 @@ que impede a pausa. O colega que já está criando o banco faz esta fase.
 > tabela direto no painel, senão o repositório e o banco deixam de bater.
 
 **Tarefas**
-- [ ] `supabase/migrations/<data>_tabelas.sql`: as 7 tabelas da seção 4.2, mais:
+- [x] `supabase/migrations/<data>_tabelas.sql`: as 7 tabelas da seção 4.2, mais:
       `check (epc ~ '^[0-9A-F]{24}$')` em `tags` e `tags_desconhecidas`; `check (char_length(nome) between 1 and 30)`
       em `produtos`; índices em `tags(produto_id)`, `vendas(criado_em)` e `vendas(status)`.
-- [ ] `<data>_triggers.sql`:
+- [x] `<data>_triggers.sql`:
       `atualizado_em = now()` em `produtos`; versão do catálogo (`catalogo.versao + 1` em qualquer insert, update ou delete
       de `produtos` e `tags`, trigger *por comando*); baixa de estoque **só na transição** de status para `pago`
       (sem baixar duas vezes) preenchendo `pago_em`.
-- [ ] `<data>_views.sql`: `vendas_por_dia` (dia no fuso `America/Sao_Paulo`, nº de vendas pagas, faturamento,
+- [x] `<data>_views.sql`: `vendas_por_dia` (dia no fuso `America/Sao_Paulo`, nº de vendas pagas, faturamento,
       ticket médio) e `produtos_mais_vendidos` (só vendas pagas), as duas com `with (security_invoker = true)`.
-- [ ] `<data>_seguranca.sql`: RLS ligado em todas as tabelas; política "autenticado pode tudo" em cada uma; nenhuma
+- [x] `<data>_seguranca.sql`: RLS ligado em todas as tabelas; política "autenticado pode tudo" em cada uma; nenhuma
       política para `anon`; função `ping()` com `grant execute ... to anon` (seção 5.3).
-- [ ] `supabase/seed.sql`: 6 a 8 produtos fictícios com preço e os 11 EPCs de `produtos.json` (alguns produtos com 2 tags,
+- [x] `supabase/seed.sql`: 6 a 8 produtos fictícios com preço e os 11 EPCs de `produtos.json` (alguns produtos com 2 tags,
       para testar o agrupamento) e o `carrinho-01`.
-- [ ] `tools/novo_carrinho.py`: gera um token aleatório para um carrinho e imprime **(a)** a linha para o `segredos.h`
+- [x] `tools/novo_carrinho.py`: gera um token aleatório para um carrinho e imprime **(a)** a linha para o `segredos.h`
       e **(b)** o `insert` em `carrinhos` com o **hash SHA-256** do token (o banco nunca guarda o token).
-- [ ] `.github/workflows/supabase-acordado.yml` (seção 5.3). Usar só o cabeçalho `apikey`, que funciona tanto com a
+- [x] `.github/workflows/supabase-acordado.yml` (seção 5.3). Usar só o cabeçalho `apikey`, que funciona tanto com a
       chave `anon` antiga quanto com a `sb_publishable_…`.
-- [ ] Aplicar: `npx supabase db push` (e o seed pelo *SQL Editor*, uma vez).
-- [ ] `supabase/README.md`: como aplicar migrations, rodar o seed e cadastrar um carrinho.
+- [x] Aplicar: `python tools/aplicar_migrations.py --seed --testar` (sem senha e sem Docker; ver `supabase/README.md`).
+      Com a senha do banco funcionando, `npx supabase db push --remote` também serve (no CLI 3, sem `--remote` ele
+      tenta o banco local, que exige Docker).
+- [x] `supabase/README.md`: como aplicar migrations, rodar o seed e cadastrar um carrinho.
 
 **Pronto quando**
-- [ ] `npx supabase db push` diz que está tudo aplicado (banco = repositório).
-- [ ] `curl` com a chave pública em `/rest/v1/produtos` devolve **lista vazia ou erro** (o RLS barra o anônimo); em
+- [x] `python tools/aplicar_migrations.py --listar` diz que está tudo aplicado (banco = repositório).
+- [x] `curl` com a chave pública em `/rest/v1/produtos` devolve **lista vazia ou erro** (o RLS barra o anônimo); em
       `/rest/v1/vendas_por_dia` também.
-- [ ] `/rest/v1/rpc/ping` responde a hora; o workflow "Supabase acordado" rodado à mão na aba Actions fica verde.
-- [ ] Alterar um preço no painel aumenta `catalogo.versao` em 1.
-- [ ] Marcar uma venda de teste como `pago` baixa o estoque **uma vez**; marcar de novo não baixa outra vez.
-- [ ] Cadastro público desligado no Auth; contas dos admins criadas.
+- [x] `/rest/v1/rpc/ping` responde a hora.
+- [ ] O workflow "Supabase acordado" rodado à mão na aba Actions fica verde (só dá para disparar depois que ele está na `main`).
+- [x] Alterar um preço aumenta `catalogo.versao` em 1; mudar só o estoque não aumenta (`supabase/testes/regras.sql`).
+- [x] Marcar uma venda de teste como `pago` baixa o estoque **uma vez**; marcar de novo não baixa outra vez
+      (`supabase/testes/regras.sql`).
+- [x] `npx supabase db advisors --remote` sem avisos.
+- [x] Contas dos admins criadas (03/12/2026; senhas temporárias entregues em particular) e login testado: admin lê as tabelas.
+- [ ] Cadastro público desligado no Auth (conferir: `GET /auth/v1/settings` deve mostrar `"disable_signup": true`).
 
 ---
 
