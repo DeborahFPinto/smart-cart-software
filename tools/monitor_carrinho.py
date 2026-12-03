@@ -4,9 +4,12 @@
 Eventos (linhas do sketch):  #ADD,<EPC>,<RSSI>,<qtd>   #AUTO,<EPC>,<ms sem leitura>,<qtd>   #QTD,<EPC>,<qtd>
                              #DEL,<EPC>   #READY,<baud>,<dBm>   #CFG,<auto 0/1>,<ms>
                              #T,<x>,<y> (toque)   #PAGO,<itens>,<centavos>
+Depuração (log.h):          #LOG,<MODULO>,<texto>   (ex.: #LOG,REDE,conectado)
 Leituras (#R,<EPC>,<RSSI>) vão para o CSV, com o instante, para comparar depois com os eventos.
 
 Uso:  python3 tools/monitor_carrinho.py --segundos 300 --csv medicoes/teste_carrinho.csv
+      python3 tools/monitor_carrinho.py --porta COM16 --log REDE      # só o log da rede
+      python3 tools/monitor_carrinho.py --porta COM16 --log NENHUM    # sem linhas #LOG
 """
 import argparse
 import csv
@@ -18,7 +21,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from capturar_tags import Porta  # noqa: E402
 
-LINHA = re.compile(rb"#(ADD|AUTO|QTD|DEL|READY|CFG|PAGO|T|R),([0-9A-Z,\-]*)\n")
+LINHA = re.compile(rb"#(?:(ADD|AUTO|QTD|DEL|READY|CFG|PAGO|T|R),([0-9A-Z,\-]*)|LOG,([A-Z_]+),([\x20-\x7d]*))\n")
 
 
 def main():
@@ -26,6 +29,7 @@ def main():
     ap.add_argument("--porta", default="/dev/ttyUSB0")
     ap.add_argument("--segundos", type=float, default=300)
     ap.add_argument("--csv", default="leituras_carrinho.csv")
+    ap.add_argument("--log", default="TODOS", help="módulo do #LOG a mostrar (RFID, REDE...), TODOS ou NENHUM")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # console do Windows
 
@@ -42,6 +46,11 @@ def main():
             for m in LINHA.finditer(buf):
                 ultimo = m.end()
                 t = time.time() - t0
+                if m.group(3):  # #LOG,<MODULO>,<texto>
+                    modulo = m.group(3).decode()
+                    if args.log.upper() in ("TODOS", modulo):
+                        print(f"t={t:6.1f}s  [log {modulo}] {m.group(4).decode(errors='replace')}", flush=True)
+                    continue
                 tipo, campos = m.group(1).decode(), m.group(2).decode().split(",")
                 if tipo == "R":
                     leituras.append((t, campos[0], int(campos[1])))
