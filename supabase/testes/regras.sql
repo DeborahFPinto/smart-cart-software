@@ -1,0 +1,69 @@
+-- Verifica as regras automáticas do banco. Roda dentro de uma transação e DESFAZ tudo no final (não suja o banco).
+-- Uso:  npx supabase db query --remote --yes -f supabase/testes/regras.sql
+-- Se alguma regra falhar, o comando termina com erro "FALHOU: ...". Se passar, não devolve nenhuma linha.
+begin;
+
+do $$
+declare
+  v0 bigint; v1 bigint; v2 bigint;
+  est0 integer; est1 integer;
+  p_id bigint; venda uuid := gen_random_uuid();
+begin
+  select id, estoque into p_id, est0 from public.produtos where sku = 'LEITE-1L';
+  if p_id is null then raise exception 'FALHOU: rode o seed antes (produto LEITE-1L não existe)'; end if;
+
+  -- 1) Mudar o preço sobe a versão do catálogo em 1.
+  select versao into v0 from public.catalogo;
+  update public.produtos set preco = preco + 1 where id = p_id;
+  select versao into v1 from public.catalogo;
+  if v1 <> v0 + 1 then raise exception 'FALHOU: preço mudou e a versão foi de % para %', v0, v1; end if;
+
+  -- 2) Mudar só o estoque NÃO sobe a versão.
+  update public.produtos set estoque = estoque + 10 where id = p_id;
+  select versao into v2 from public.catalogo;
+  if v2 <> v1 then raise exception 'FALHOU: só o estoque mudou e a versão subiu (% -> %)', v1, v2; end if;
+  update public.produtos set estoque = estoque - 10 where id = p_id;
+
+  -- 3) Venda paga baixa o estoque uma única vez.
+  insert into public.carrinhos (id, token_hash) values ('carrinho-teste', repeat('0', 64));
+  insert into public.vendas (id, sessao, carrinho_id, total) values (venda, gen_random_uuid(), 'carrinho-teste', 1098);
+  insert into public.venda_itens (venda_id, produto_id, qtd, preco_unit) values (venda, p_id, 2, 549);
+  update public.vendas set status = 'pago' where id = venda;
+  select estoque into est1 from public.produtos where id = p_id;
+  if est1 <> est0 - 2 then raise exception 'FALHOU: estoque deveria ser %, está %', est0 - 2, est1; end if;
+  if (select pago_em from public.vendas where id = venda) is null then raise exception 'FALHOU: pago_em não foi preenchido'; end if;
+
+  update public.vendas set status = 'pago' where id = venda;   -- webhook repetido
+  select estoque into est1 from public.produtos where id = p_id;
+  if est1 <> est0 - 2 then raise exception 'FALHOU: pagamento repetido baixou o estoque de novo (%)', est1; end if;
+
+  -- 4) Venda paga não volta para outro status.
+  begin
+    update public.vendas set status = 'cancelado' where id = venda;
+    raise exception 'FALHOU: venda paga virou cancelada';
+  exception when raise_exception then
+    if sqlerrm like 'FALHOU%' then raise; end if;
+  end;
+
+  -- 5) As views contam a venda paga.
+  if not exists (select 1 from public.produtos_mais_vendidos where produto_id = p_id and unidades >= 2) then
+    raise exception 'FALHOU: produtos_mais_vendidos não contou a venda';
+  end if;
+  if not exists (select 1 from public.vendas_por_dia where vendas >= 1) then
+    raise exception 'FALHOU: vendas_por_dia não contou a venda';
+  end if;
+
+  -- 6) O banco recusa EPC inválido e nome comprido.
+  begin
+    insert into public.tags (epc, produto_id) values ('e2004717d9b06426e1820113', p_id);
+    raise exception 'FALHOU: aceitou EPC em minúsculas';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.produtos (sku, nome, preco) values ('X', repeat('a', 31), 100);
+    raise exception 'FALHOU: aceitou nome com 31 caracteres';
+  exception when check_violation then null;
+  end;
+end $$;
+
+rollback;
