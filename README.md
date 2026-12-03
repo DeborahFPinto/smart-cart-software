@@ -8,9 +8,9 @@ Sem Wi-Fi, sem banco de dados.
 
 | Arquivo | Para quê |
 |---|---|
-| `yrm100_teste/yrm100_teste.ino` | Sketch de teste (abrir na Arduino IDE) |
-| `yrm100_teste/lcd_ui.h` | Tela (LovyanGFX): configuração do display ST7796 + layout |
-| `yrm100_teste/yrm100_proto.h` | Protocolo do YRM100 (C++ puro, reaproveitável no firmware final) |
+| `firmware/smartcart/smartcart.ino` | Sketch de teste (abrir na Arduino IDE) |
+| `firmware/smartcart/lcd_ui.h` | Tela (LovyanGFX): configuração do display ST7796 + layout |
+| `firmware/smartcart/yrm100_proto.h` | Protocolo do YRM100 (C++ puro, reaproveitável no firmware final) |
 | `tools/capturar_tags.py` | Lê as tags pela USB e monta `produtos.json` (EPC, nome, preço) |
 | `test/host_test.cpp` | Testa o protocolo no PC |
 | `test/carrinho_test.cpp` | Testa a lógica do carrinho no PC (agrupamento, remoção automática, ajuste manual) |
@@ -65,7 +65,7 @@ O módulo transmite em pulsos (até 26 dBm). Se o sketch avisar "BROWNOUT" no mo
 
 1. Arduino IDE → instalar o pacote **esp32 (Espressif)** em *Gerenciador de Placas*.
 2. *Gerenciador de Bibliotecas* → instalar **LovyanGFX** (autor lovyan03). Sem ela, defina `USE_LCD 0` no `.ino` para rodar sem tela.
-3. Placa: **ESP32 Dev Module**. Abra `yrm100_teste/yrm100_teste.ino` (pasta e `.ino` com o mesmo nome; `lcd_ui.h` e `yrm100_proto.h` ficam ao lado).
+3. Placa: **ESP32 Dev Module**. Abra `firmware/smartcart/smartcart.ino` (pasta e `.ino` com o mesmo nome; `lcd_ui.h` e `yrm100_proto.h` ficam ao lado).
 4. **Com o fio TXD do módulo desligado**, grave via micro-USB (se falhar, segure BOOT ao iniciar). Depois religue o fio e dê reset.
 5. Aproxime uma tag H9 a **5–15 cm da face da antena cerâmica**, paralela à antena, longe de metal.
 
@@ -73,7 +73,7 @@ O módulo transmite em pulsos (até 26 dBm). Se o sketch avisar "BROWNOUT" no mo
 
 Roteiro sugerido: (1) ver o módulo responder → (2) ler 1 tag → (3) afastar a tag e ver `[-]` → (4) 2–3 tags juntas → (5) variar potência e distância anotando RSSI (no modo UART2: `p15`, `p20`, `p26`; no modo UART0, mude `RFID_POWER_DBM` e regrave) → (6) testar dentro/perto do cesto metálico.
 
-### Lógica do carrinho (`yrm100_teste/carrinho.h`)
+### Lógica do carrinho (`firmware/smartcart/carrinho.h`)
 Potência **20 dBm** (`RFID_POWER_DBM`; ver "Alcance e potência") e **sem filtro de sinal**:
 
 - **Adicionar:** basta a tag ser lida **uma vez**. Leituras seguidas da mesma tag não duplicam nada.
@@ -81,7 +81,7 @@ Potência **20 dBm** (`RFID_POWER_DBM`; ver "Alcance e potência") e **sem filtr
 - **Remoção automática:** uma tag do carrinho que fica `CART_AUSENCIA_MS` (padrão **10 s**, escolhido pela equipe em 26/11/2026) **sem nenhuma leitura** é considerada fora do cesto; a quantidade da linha cai 1 (e a linha some no 0). Se ela voltar a ser lida, volta ao carrinho. Desligue com `CART_AUTO_REMOVER 0`. O tempo ainda precisa ser validado: veja "Escolher o tempo da remoção automática" abaixo.
 - **Ajuste manual (tela):** **[+]** / **[−]** mudam a quantidade (para leituras que falharam). **[−]** com quantidade 1 (ou **Remover item** no detalhe) pergunta "Remover do carrinho?" → **Sim** remove; não é preciso aproximar nada da antena.
 - **Removido à mão, mas ainda no cesto:** se a tag continuar sendo lida, ela **não volta** (senão a remoção manual seria desfeita na leitura seguinte). Ela volta a valer depois de `CART_AUSENCIA_MS` sem leitura, ou seja, depois de sair do cesto. O pagamento ("Simular pagamento") faz o mesmo com o carrinho inteiro.
-- **Nomes e preços:** preencha `produtos.json` e rode `python3 tools/gerar_produtos_h.py` para gerar `yrm100_teste/produtos.h` (provisório; no produto final a base fica na flash e é sincronizada por Wi-Fi). Para **agrupar** tags num produto, dê o mesmo `"sku"` às entradas: `{"epc": "...", "nome": "Leite 1L", "preco": 5.49, "sku": "LEITE-1L"}`. Sem `"sku"`, cada tag é um produto.
+- **Nomes e preços:** preencha `produtos.json` e rode `python3 tools/gerar_produtos_h.py` para gerar `firmware/smartcart/produtos.h` (provisório; no produto final a base fica na flash e é sincronizada por Wi-Fi). Para **agrupar** tags num produto, dê o mesmo `"sku"` às entradas: `{"epc": "...", "nome": "Leite 1L", "preco": 5.49, "sku": "LEITE-1L"}`. Sem `"sku"`, cada tag é um produto.
 
 #### Escolher o tempo da remoção automática
 Uma remoção falsa acontece quando um produto **parado** no cesto fica T segundos sem ser lido. Em vez de gravar o firmware com 5, 7 e 10 s, grave as leituras **uma vez** e simule todos os T no PC:
@@ -93,7 +93,7 @@ O script mostra, por tag, o maior intervalo sem leitura e quantas remoções fal
 
 **Gravar com o módulo em modo contínuo:** o módulo continua transmitindo enquanto o ESP grava e corrompe a gravação ("Serial data stream stopped"). Desconecte o USB, segure **BOOT**, conecte o USB, solte o BOOT e grave.
 
-### Interface do carrinho (`yrm100_teste/ui_carrinho.h`)
+### Interface do carrinho (`firmware/smartcart/ui_carrinho.h`)
 Tela de toque (GT911) no estilo caixa de supermercado, 480×320:
 
 | Tela | O que tem | Botões |

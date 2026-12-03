@@ -27,7 +27,7 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 ## Estado verificado em 12/11/2026 (notebook do Gabriel, Windows)
 - O ESP aparece como **USB-SERIAL CH340 na COM16**. Os scripts em `tools/` usam `--porta /dev/ttyUSB0` por padrão:
   no Windows, passe `--porta COM16`.
-- Firmware: `yrm100_teste/`. Na inicialização configura região US (0x02), `RFID_POWER_DBM` (20 dBm desde 13/11) e o
+- Firmware: `firmware/smartcart/`. Na inicialização configura região US (0x02), `RFID_POWER_DBM` (20 dBm desde 13/11) e o
   inventário contínuo (`27 22 FF FF`). Módulo: `M100 26dBm V2.01`, fw `V2.4.9`, versão **US** (na EU não lê nada).
 - Gravar: o módulo em leitura contínua corrompe a gravação; quase sempre é preciso o usuário fazer USB fora →
   segurar BOOT → USB dentro → soltar. Depois: `arduino-cli upload -p COM16 --input-dir <pasta do .bin>`.
@@ -36,23 +36,27 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 - Não há g++/gcc neste Windows. Use o zig (instalado via `pip install --user ziglang`), que traz um clang:
   `CXX="python -m ziglang c++" TMPDIR="$TEMP/simtmp" bash test/sim/run_all.sh` (proto + carrinho + 8 cenários x 2 modos).
 - Compilar para o ESP32 sem abrir a IDE (o arduino-cli vem dentro da Arduino IDE 2; core esp32 3.3.12 e LovyanGFX instalados):
-  `"/c/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32 yrm100_teste`
+  `"/c/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32 firmware/smartcart`
   (cerca de 2 min na primeira vez; use `--build-path` fixo para recompilar mais rápido.)
 
 ## Estrutura
 | Caminho | Papel |
 |---|---|
-| `yrm100_teste/yrm100_teste.ino` | Sketch principal: detecção do baud, configuração do módulo, polling, eventos, laço |
-| `yrm100_teste/yrm100_proto.h` | Protocolo YRM100 (C++ puro, testado no PC) |
-| `yrm100_teste/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa por produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
-| `yrm100_teste/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, obrigado); só redesenha o que mudou |
-| `yrm100_teste/lcd_ui.h` | Configuração da LovyanGFX + tela de diagnóstico (leituras brutas, RSSI, log) |
-| `yrm100_teste/experimento_alcance.h` | Diagnóstico de alcance (só entra com `RFID_EXPERIMENTO` 1 ou 2); no PC: `tools/experimento_alcance.py` |
-| `yrm100_teste/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
+| `firmware/smartcart/smartcart.ino` | Sketch principal: detecção do baud, configuração do módulo, polling, eventos, laço |
+| `firmware/smartcart/yrm100_proto.h` | Protocolo YRM100 (C++ puro, testado no PC) |
+| `firmware/smartcart/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa por produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
+| `firmware/smartcart/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, obrigado); só redesenha o que mudou |
+| `firmware/smartcart/lcd_ui.h` | Configuração da LovyanGFX + tela de diagnóstico (leituras brutas, RSSI, log) |
+| `firmware/smartcart/experimento_alcance.h` | Diagnóstico de alcance (só entra com `RFID_EXPERIMENTO` 1 ou 2); no PC: `tools/experimento_alcance.py` |
+| `firmware/smartcart/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
+| `firmware/smartcart/segredos.exemplo.h` | Modelo do `segredos.h` (Wi-Fi, URL da API, token do carrinho); o `segredos.h` real fica fora do git |
+| `supabase/` | Supabase CLI (`config.jsonc`, `migrations/`, `functions/`, `seed.sql`). Rodar com `npx supabase ...` (sem Docker) |
+| `admin/` | PWA do admin em Angular (criado na fase 9) |
+| `.github/workflows/` | `testes.yml` roda `test/sim/run_all.sh` (g++ no Ubuntu) a cada push |
 | `tools/*.py` | PC ↔ ESP pela serial: `capturar_tags`, `medir_rssi` (linhas `#R`), `monitor_carrinho`; `analisar_lacunas` (offline: escolhe `CART_AUSENCIA_MS` a partir de um CSV) |
 | `test/` | Testes do protocolo e do carrinho + simulador que compila o `.ino` real contra shims de Arduino/LovyanGFX |
 | `medicoes/` | CSVs de RSSI de 03/11/2026 (15 e 18 dBm) e logs de alcance/potência de 13/11/2026 |
-| `docs/` | Proposta (`SmartCart.md`), plano (`PLANO_SOFTWARE.md`, só em .md) e manuais do hardware em PDF |
+| `docs/` | Proposta (`SmartCart.md`), plano (`PLANO_SOFTWARE.md`), fases (`PLANO_IMPLEMENTACAO.md`), git (`FLUXO_GIT.md`), manuais em PDF |
 
 A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commit `21f0901`.
 `build/`, `__pycache__/`, `.env` e `segredos.h` ficam fora do git (`.gitignore`).
