@@ -26,7 +26,8 @@ contrato (seção 4). Assim, cada um consegue trabalhar sem esperar o outro.
 4. **Pagamento real no carrinho**: QR PIX de verdade, esperar a confirmação, tela de sucesso — só há a demonstração.
 5. **PWA do administrador** (produtos, tags, estoque, vendas, métricas) — não existe.
 6. **Bateria**: medir e avisar abaixo de 15% — não existe (depende do hardware de alimentação).
-7. Ajustes no firmware: cancelar compra (RF10), ícone de Wi-Fi, mudar o módulo para a UART2 (libera a USB).
+7. Ajustes no firmware: cancelar compra (RF10), ícone de Wi-Fi. (A ligação do módulo continua na UART0: o diagrama
+   eletrônico é definitivo.)
 
 ### Rastreabilidade dos requisitos
 
@@ -65,7 +66,7 @@ contrato (seção 4). Assim, cada um consegue trabalhar sem esperar o outro.
 |---|---|---|
 | Banco + backend | **Supabase** (plano Free) | PostgreSQL **relacional** (é o que a proposta pede no RF04 e casa com a disciplina de Banco de Dados), API REST automática, login pronto para o admin e **Edge Functions no plano gratuito** |
 | Funções do backend | **Supabase Edge Functions** (TypeScript/Deno) | Guardam a chave do Asaas longe do carrinho e do navegador; recebem o webhook |
-| Pagamento | **Asaas** (sandbox para desenvolver) | Gera a cobrança PIX com QR dinâmico e avisa por webhook quando foi paga |
+| Pagamento | **Asaas** (conta de **produção**, decisão de 03/12/2026) | Gera a cobrança PIX com QR dinâmico e avisa por webhook quando foi paga |
 | PWA admin | **Angular + Angular Material + supabase-js + `@angular/pwa`**, hospedado na **Vercel** (grátis) | Decisão do grupo (26/11/2026). Componentes prontos (tabelas, formulários, diálogos), PWA gerado por um comando, estrutura organizada, deploy automático pelo GitHub |
 | Firmware | Arduino (core esp32 3.x) + LovyanGFX (já usados) + **ArduinoJson 7**, **LittleFS**, `HTTPClient`/`WiFiClientSecure` | Tudo já vem no core ou é uma biblioteca só |
 
@@ -82,7 +83,9 @@ o que não pode. O Firestore também não é relacional.
 - Não há backup diário no plano Free. Versionem o esquema em `supabase/migrations/` e exportem os dados de vez em quando.
 
 **Asaas:**
-- Desenvolvam **só no sandbox**: conta separada, chave própria e nenhum dinheiro real.
+- **Decisão (03/12/2026): usar direto a conta de produção** (o sandbox foi descartado). Consequências: todo teste de
+  pagamento é um PIX real; usem produtos de teste com preço baixo (respeitando o valor mínimo do Asaas) e lembrem que
+  cada PIX recebido paga tarifa. A chave dá acesso a uma conta real: só nos *secrets*, nunca em chat, git ou terminal compartilhado.
 - Em produção, a tarifa do PIX recebido é cobrada por transação paga. O site anunciava R$ 0,99 nos 3 primeiros meses e
   depois R$ 1,99; confiram na conta antes de usar.
 - **A chave da API nunca vai para o firmware, para o PWA nem para o git.** Ela fica só nos *secrets* da Edge Function.
@@ -241,8 +244,7 @@ create table catalogo (id int primary key default 1 check (id = 1), versao bigin
 - Webhook: cadastrar a URL de `asaas-webhook` no painel, com um **token próprio** (32 a 255 caracteres, diferente da chave
   da API). A função confere o cabeçalho `asaas-access-token`. Ela trata `PAYMENT_RECEIVED` e `PAYMENT_CONFIRMED`, acha a
   venda pelo `externalReference` e marca como paga. Precisa ser **idempotente**: o mesmo evento pode chegar duas vezes.
-- Sandbox: para "pagar" de mentira, ver a página "O que pode ser testado" da documentação. A conta de sandbox precisa ter
-  uma chave PIX cadastrada **antes** de gerar os QR.
+- A conta precisa ter uma chave PIX cadastrada **antes** de gerar os QR. Para testar, paga-se de verdade com o app do banco.
 
 ---
 
@@ -274,8 +276,9 @@ create table catalogo (id int primary key default 1 check (id = 1), versao bigin
 5. **Bateria** (RNF10): ler a tensão por um divisor resistivo num pino de ADC, com média de várias leituras, e converter
    para % por uma tabela. O pino e a forma de medir dependem do hardware de alimentação escolhido; um power bank comum
    **não informa a carga**, então combinar com quem cuida da alimentação.
-6. **Mudar o módulo para a UART2** (conector P3: GPIO35/22). Libera a USB para depuração e acaba com o "segurar BOOT para
-   gravar". É só trocar os fios e dois `#define`.
+6. **A ligação do módulo fica na UART0** (GPIO3/GPIO1, conector P1), como no diagrama eletrônico (decisão de 03/12/2026).
+   Consequência: a USB continua dividida com o módulo. Depurar a rede e o pagamento só com linhas `#LOG,...` (via
+   `echo()`) e com a tela de diagnóstico; gravar continua pedindo o procedimento do BOOT.
 7. **Validar no carrinho real:** remoção automática de 10 s com `tools/analisar_lacunas.py`, tags fora do cesto (RNF07)
    e o tempo de resposta (RNF02).
 
@@ -377,8 +380,8 @@ Telas (todas exigem login):
 
 | Pessoa | Área | Entrega principal |
 |---|---|---|
-| **Pessoa 1 — Firmware do carrinho** | 5.1 | Firmware modular; catálogo na LittleFS; telas de pagamento, erro de rede, bateria e cancelar compra; UART2; validação no carrinho real |
-| **Pessoa 2 — Pagamento e rede** | 5.2 + função `/cobranca` + `asaas-webhook` + 4.3 | Tarefa de rede no ESP32 (`rede.h`, `api.h`); conta e integração Asaas sandbox; Edge Functions de cobrança e webhook; pagamento funcionando de ponta a ponta |
+| **Pessoa 1 — Firmware do carrinho** | 5.1 | Firmware modular; catálogo na LittleFS; telas de pagamento, erro de rede, bateria e cancelar compra; log de depuração; validação no carrinho real |
+| **Pessoa 2 — Pagamento e rede** | 5.2 + função `/cobranca` + `asaas-webhook` + 4.3 | Tarefa de rede no ESP32 (`rede.h`, `api.h`); integração com o Asaas (produção); Edge Functions de cobrança e webhook; pagamento funcionando de ponta a ponta |
 | **Pessoa 3 — Banco de dados e API do catálogo** | 4.2 + 5.3 (rotas `/catalogo` e `/status`) | Projeto Supabase; esquema, triggers, views e RLS em migrations; seed; robô que impede a pausa; rotas `/catalogo` e `/status`; documentação da API com exemplos `curl` |
 | **Pessoa 4 — PWA do administrador** | 5.4 | App Angular (PWA) publicado na Vercel com login, produtos, tags (inclusive as desconhecidas), vendas, painel e carrinhos |
 
@@ -390,10 +393,10 @@ Telas (todas exigem login):
 ### Etapas
 | Etapa | O que fica pronto | Quem |
 |---|---|---|
-| **0 — Combinar** (1ª semana) | Contrato da seção 4 revisado por todos; projeto Supabase e conta sandbox do Asaas criados; estrutura de pastas (`firmware/`, `supabase/`, `admin/`) | todos |
-| **1 — Cada um no seu, com dados falsos** | Esquema + seed + robô de manter acordado (P3); cobrança PIX criada no sandbox via `curl` (P2); CRUD de produtos no PWA (P4); firmware modular + LittleFS lendo um `catalogo.json` copiado à mão (P1) | cada um |
+| **0 — Combinar** (1ª semana) | Contrato da seção 4 revisado por todos; projeto Supabase criado e chave do Asaas nos secrets; estrutura de pastas (`firmware/`, `supabase/`, `admin/`) | todos |
+| **1 — Cada um no seu, com dados falsos** | Esquema + seed + robô de manter acordado (P3); cobrança PIX criada via `curl` (P2); CRUD de produtos no PWA (P4); firmware modular + LittleFS lendo um `catalogo.json` copiado à mão (P1) | cada um |
 | **2 — Catálogo integrado** | Produto cadastrado no PWA aparece no carrinho em até 5 min | P1 + P2 + P3 + P4 |
-| **3 — Pagamento de ponta a ponta (sandbox)** | Finalizar → QR → pagar no sandbox → "Pagamento aprovado" → venda paga no PWA e estoque baixado | P1 + P2 (P3 apoia) |
+| **3 — Pagamento de ponta a ponta** | Finalizar → QR → pagar com PIX real → "Pagamento aprovado" → venda paga no PWA e estoque baixado | P1 + P2 (P3 apoia) |
 | **4 — Fechamento** | Painel de métricas, tags desconhecidas, bateria, cancelar compra, testes no carrinho real, roteiro da demonstração | todos |
 
 ### Definição de pronto (para todas as áreas)
