@@ -1,6 +1,6 @@
-// Teste de PC (sem hardware) da lógica do carrinho (yrm100_teste/carrinho.h).
+// Teste de PC (sem hardware) da lógica do carrinho (firmware/smartcart/carrinho.h).
 // Compilar e rodar:
-//   g++ -std=c++17 -Wall -Wextra -I../yrm100_teste carrinho_test.cpp -o carrinho_test && ./carrinho_test
+//   g++ -std=c++17 -Wall -Wextra -I../firmware/smartcart carrinho_test.cpp -o carrinho_test && ./carrinho_test
 //   (Windows sem g++: python -m ziglang c++ ... no lugar de g++)
 #include <cstdio>
 

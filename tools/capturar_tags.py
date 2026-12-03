@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lê as tags que o ESP32 informa pela USB e monta a base de produtos (produtos.json).
 
-O sketch yrm100_teste manda linhas de texto para o PC:
+O sketch firmware/smartcart manda linhas de texto para o PC:
     #READY,<baud>,<dBm>                  módulo configurado
     #TAG+,<EPC>,<RSSI>                   tag entrou no campo
     #TAG-,<EPC>,<leituras>,<RSSI máx>    tag saiu

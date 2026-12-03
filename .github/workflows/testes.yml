@@ -1,0 +1,11 @@
+name: Testes
+on:
+  push:
+  pull_request:
+jobs:
+  firmware-no-pc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Protocolo, carrinho e simulador (16 cenários)
+        run: bash test/sim/run_all.sh

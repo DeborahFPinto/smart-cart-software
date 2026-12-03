@@ -1,6 +1,6 @@
 // Teste de PC (sem hardware) do protocolo YRM100.
 // Compilar e rodar:
-//   g++ -std=c++17 -Wall -Wextra -I../yrm100_teste host_test.cpp -o host_test && ./host_test
+//   g++ -std=c++17 -Wall -Wextra -I../firmware/smartcart host_test.cpp -o host_test && ./host_test
 #include <cstdio>
 #include <cstring>
 #include <vector>

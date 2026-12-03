@@ -1,4 +1,4 @@
-// Roda o sketch REAL (yrm100_teste.ino + lcd_ui.h) no PC, contra um módulo YRM100 simulado e
+// Roda o sketch REAL (smartcart.ino + lcd_ui.h) no PC, contra um módulo YRM100 simulado e
 // uma "tela" simulada. Dois modos de ligação (ver run_all.sh):
 //   USB   : -DRFID_RX_PIN=35 -DRFID_TX_PIN=22  (UART2; Serial Monitor livre)
 //   UART0 : padrão do sketch (RX=3, TX=1; o sketch NÃO pode imprimir no Serial)
@@ -6,7 +6,7 @@
 #include <tuple>
 #include "Arduino.h"
 #include "LovyanGFX.hpp"
-#include "../../yrm100_teste/yrm100_teste.ino"
+#include "../../firmware/smartcart/smartcart.ino"
 
 static int fails = 0;
 static void expect(const char* what, const char* needle, bool want = true) {
