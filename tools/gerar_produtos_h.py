@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera yrm100_teste/produtos.h (tabela de produtos + tabela EPC -> produto) a partir de produtos.json.
+"""Gera firmware/smartcart/produtos.h (tabela de produtos + tabela EPC -> produto) a partir de produtos.json.
 
 Cada entrada de produtos.json é UMA tag: {"epc": "...", "nome": "...", "preco": 4.5, "sku": "LEITE-1L"}.
 Entradas com o mesmo "sku" são o MESMO produto (o carrinho junta as tags dele numa linha com quantidade).
@@ -8,14 +8,14 @@ Sem "sku", cada tag é um produto próprio. Nome e preço do produto vêm da 1ª
 Provisório para os testes: no firmware final a base fica na flash (LittleFS) e é sincronizada por Wi-Fi.
 As fontes da tela não têm acentos: os nomes já saem convertidos para ASCII.
 
-Uso:  python3 tools/gerar_produtos_h.py [produtos.json] [yrm100_teste/produtos.h]
+Uso:  python3 tools/gerar_produtos_h.py [produtos.json] [firmware/smartcart/produtos.h]
 """
 import json
 import sys
 import unicodedata
 
 entrada = sys.argv[1] if len(sys.argv) > 1 else "produtos.json"
-saida = sys.argv[2] if len(sys.argv) > 2 else "yrm100_teste/produtos.h"
+saida = sys.argv[2] if len(sys.argv) > 2 else "firmware/smartcart/produtos.h"
 
 
 def ascii_c(s):
