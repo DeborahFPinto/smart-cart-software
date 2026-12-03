@@ -4,7 +4,12 @@ Carrinho de supermercado com leitor RFID UHF (projeto da disciplina Oficina de I
 Requisitos (RF01–RF10, RNF01–RNF10) em `docs/SmartCart.md`. Detalhes de ligação e uso em `README.md`.
 **Repositório:** todo o software fica aqui, em `smart-cart-software`. A pasta vizinha `smart-cart` é só o site (GitHub Pages):
 não criar arquivos de software lá (o projeto foi migrado de lá em 30/11/2026).
+Supabase: projeto **`smart-cart-db`**, ref `inyfohkrnmkoxtohldil` (região sa-east-1), chaves novas (`sb_publishable_…`/`sb_secret_…`).
+URL, chaves e senha do banco ficam em `Oficina_2/.env` (fora do repositório; nunca copiar para dentro dele nem imprimir).
+O projeto antigo `igiqjcgsqpogutelbfzo` não é usado. O banco foi criado do zero em 03/12/2026: tudo é criado por migrations em `supabase/migrations/` (sem Docker: `npx supabase db push`).
 Plano do que falta (Supabase + Edge Functions + Asaas + PWA em Angular, contrato da API, divisão em 4 pessoas): `docs/PLANO_SOFTWARE.md`.
+Ordem de implementação (fases 0–12, uma branch por fase, "Pronto quando" de cada uma): `docs/PLANO_IMPLEMENTACAO.md`;
+branches e commits: `docs/FLUXO_GIT.md`. Trabalhar sempre na branch da fase, nunca direto na `main`.
 Responder e comentar código em **português**; identificadores do firmware também em português (`carrinho`, `itens`, `leitura`).
 
 ## Hardware
@@ -13,7 +18,7 @@ Responder e comentar código em **português**; identificadores do firmware tamb
   confirmado pelo `#TOUCH,I2C,5D`). LED RGB ativo em nível baixo (R 4, G 16, B 17). Botão BOOT = GPIO0.
 - **YRM100 (YRM1003)**: módulo UHF RFID com antena cerâmica de 2 dBi, protocolo MagicRF M100 (frame `BB … 7E`),
   115200 baud, potência de 15 a 26 dBm (unidade 0,01 dBm: 26 dBm = `0A 28`).
-- **Ligação atual: UART0** (conector P1: GPIO3 = RX ← TXD do módulo; GPIO1 = TX → RXD do módulo), alimentação VIN 5 V.
+- **Ligação: UART0, definitiva** (o diagrama eletrônico não muda; decisão do Gabriel em 03/12/2026; não propor UART2) (conector P1: GPIO3 = RX ← TXD do módulo; GPIO1 = TX → RXD do módulo), alimentação VIN 5 V.
   Neste modo **o USB e o módulo dividem a mesma UART**:
   - nunca use `Serial.print` no firmware; use `say()` (tela) ou `echo()` (linhas `#...` em ASCII, sem 0xBB e sem bytes ≥ 0x7E);
   - o PC enxerga o que o ESP **manda** ao módulo (comandos `BB 00 …` e linhas `#...`), mas não as respostas do módulo.
@@ -63,7 +68,7 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
 - Removido à mão / pago mas ainda lido: a tag fica ignorada até sumir por `CART_AUSENCIA_MS` (senão voltaria na hora).
 
 ## Próxima fase (decidida em 26/11/2026; nada implementado ainda)
-- Supabase (PostgreSQL + Edge Functions) e Asaas (PIX, desenvolver só no sandbox).
+- Supabase (PostgreSQL + Edge Functions) e Asaas em **produção** (decisão do Gabriel em 03/12/2026: PIX real, testar com valores baixos).
 - PWA do admin em **Angular** + Angular Material + supabase-js + `@angular/pwa`, em `admin/`, hospedado na Vercel.
   Precisa ser PWA (RF05). Componentes standalone + signals e `async/await`; RxJS só o mínimo.
 - Robô no GitHub Actions faz uma consulta só de leitura a cada 2 dias, para o Supabase Free não pausar.
