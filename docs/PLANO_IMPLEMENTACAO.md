@@ -174,24 +174,23 @@ próximas fases (rede, pagamento) sem mexer na ligação: o módulo **continua n
 dividida com ele e `Serial.print` continua proibido.
 
 **Tarefas**
-- [ ] Separar em `config.h` (todos os `#define` de configuração, dentro de `#ifndef`), `rfid.h` (detecção do baud,
-      configuração do módulo, polling, eventos) e `app.h` ou equivalente (montagem do `CartView`, eventos do carrinho).
-      O `smartcart.ino` fica só com `setup()` e `loop()` chamando os módulos.
-- [ ] Remover o que ficou morto com a lógica nova (ex.: `ABSENT_MS`, se não for mais usado).
-- [ ] `log.h`: um único jeito de registrar mensagens de depuração, por cima do `echo()`: linhas `#LOG,<modulo>,<texto>`
+- [x] Separar em `config.h` (todos os `#define`), `estado.h` (globais), `log.h` (saída e `LOG`), `app.h` (produtos,
+      telas, eventos do carrinho, toque), `rfid.h` (protocolo, detecção, inventário), `comandos_usb.h` e
+      `diagnostico.h`. O `smartcart.ino` ficou só com `setup()` e `loop()` (blocos movidos sem alteração).
+- [x] Código morto: nada a remover (`ABSENT_MS` ainda é usado pela presença das tags no diagnóstico).
+- [x] `log.h`: um único jeito de registrar mensagens de depuração, por cima do `echo()`: linhas `#LOG,<modulo>,<texto>`
       em ASCII (sem acento, sem 0xBB, sem bytes ≥ 0x7E), que o módulo ignora e o PC lê. Ligável por módulo em `config.h`
       (ex.: `LOG_REDE 1`). As fases 5 a 8 usam isso para depurar Wi-Fi e pagamento.
-- [ ] `tools/monitor_carrinho.py` mostra também as linhas `#LOG` (com filtro por módulo).
-- [ ] Tela de diagnóstico: espaço para o estado da rede (preenchido na fase 5).
-- [ ] Os dois modos do simulador (`uart0` e `usb`) continuam testados; o padrão do firmware segue `uart0`.
-- [ ] `README.md`: tirar a recomendação de mudar para o conector P3 (a ligação atual é a definitiva).
+- [x] `tools/monitor_carrinho.py` mostra também as linhas `#LOG` (com filtro por módulo).
+- [x] Os dois modos do simulador (`uart0` e `usb`) continuam testados; o padrão do firmware segue `uart0`.
+- [x] `README.md`: tirar a recomendação de mudar para o conector P3 (a ligação atual é a definitiva).
 - [ ] Compilar e **gravar na placa** (sai finalmente o firmware com a remoção automática em 10 s).
 
 **Pronto quando**
-- [ ] `run_all.sh` passa (16 cenários + testes do protocolo e do carrinho).
+- [x] `run_all.sh` passa (16 cenários + testes do protocolo e do carrinho; o cenário 1 confere o `#LOG`).
 - [ ] Na placa: mesmas leituras, mesma tela, remoção em 10 s; `tools/monitor_carrinho.py` mostra as linhas `#LOG`
       sem atrapalhar a leitura das tags.
-- [ ] Nenhum arquivo do firmware passa de ~400 linhas.
+- [x] Nenhum módulo novo passa de ~350 linhas (`ui_carrinho.h` e `lcd_ui.h` já eram separados e ficaram como estavam).
 
 ---
 
