@@ -101,20 +101,20 @@ Branch `fase-00-estrutura` · RNF06 · depende de: nada
 **Objetivo:** deixar as pastas como o plano prevê e ligar os testes automáticos, para que a `main` nunca quebre sem ninguém ver.
 
 **Tarefas**
-- [ ] `git mv yrm100_teste firmware/smartcart` e `yrm100_teste.ino` → `smartcart.ino` (o `git mv` preserva o histórico).
-- [ ] Ajustar os caminhos que apontam para a pasta antiga: `test/sim/*` (includes e `run_all.sh`), `test/*.cpp`,
+- [x] `git mv yrm100_teste firmware/smartcart` e `yrm100_teste.ino` → `smartcart.ino` (o `git mv` preserva o histórico).
+- [x] Ajustar os caminhos que apontam para a pasta antiga: `test/sim/*` (includes e `run_all.sh`), `test/*.cpp`,
       `tools/gerar_produtos_h.py` (saída do `produtos.h`), `platformio.ini` (`src_dir`), `README.md`, `CLAUDE.md`.
-- [ ] `firmware/smartcart/segredos.exemplo.h` com valores fictícios (Wi-Fi, URL da API, id e token do carrinho) e a
+- [x] `firmware/smartcart/segredos.exemplo.h` com valores fictícios (Wi-Fi, URL da API, id e token do carrinho) e a
       instrução "copie para `segredos.h`".
-- [ ] `npx supabase init` → cria `supabase/config.toml`. Pasta `admin/` com um `README.md` dizendo "vem na fase 9".
-- [ ] `.gitattributes`: `*.sh text eol=lf` (o `run_all.sh` com CRLF não roda no Linux do GitHub).
-- [ ] `.github/workflows/testes.yml`: em todo push e pull request, Ubuntu + `g++` + `bash test/sim/run_all.sh`.
-- [ ] Atualizar a tabela "Estrutura" do `CLAUDE.md` e o comando do `arduino-cli` (pasta nova).
+- [x] `npx supabase init` → cria `supabase/config.toml`. Pasta `admin/` com um `README.md` dizendo "vem na fase 9".
+- [x] `.gitattributes`: `*.sh text eol=lf` (o `run_all.sh` com CRLF não roda no Linux do GitHub).
+- [x] `.github/workflows/testes.yml`: em todo push e pull request, Ubuntu + `g++` + `bash test/sim/run_all.sh`.
+- [x] Atualizar a tabela "Estrutura" do `CLAUDE.md` e o comando do `arduino-cli` (pasta nova).
 
 **Pronto quando**
-- [ ] `run_all.sh` passa no PC e no GitHub Actions (selo verde no commit).
-- [ ] O firmware compila com o `arduino-cli` a partir de `firmware/smartcart/` e abre na Arduino IDE.
-- [ ] `git log --follow firmware/smartcart/carrinho.h` mostra o histórico antigo.
+- [x] `run_all.sh` passa no PC e no GitHub Actions (selo verde no commit).
+- [x] O firmware compila com o `arduino-cli` a partir de `firmware/smartcart/` e abre na Arduino IDE.
+- [x] `git log --follow firmware/smartcart/carrinho.h` mostra o histórico antigo.
 
 ---
 
