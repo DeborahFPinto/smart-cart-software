@@ -156,12 +156,13 @@ que impede a pausa. O colega que já está criando o banco faz esta fase.
 - [x] `curl` com a chave pública em `/rest/v1/produtos` devolve **lista vazia ou erro** (o RLS barra o anônimo); em
       `/rest/v1/vendas_por_dia` também.
 - [x] `/rest/v1/rpc/ping` responde a hora.
-- [ ] O workflow "Supabase acordado" rodado à mão na aba Actions fica verde.
+- [ ] O workflow "Supabase acordado" rodado à mão na aba Actions fica verde (só dá para disparar depois que ele está na `main`).
 - [x] Alterar um preço aumenta `catalogo.versao` em 1; mudar só o estoque não aumenta (`supabase/testes/regras.sql`).
 - [x] Marcar uma venda de teste como `pago` baixa o estoque **uma vez**; marcar de novo não baixa outra vez
       (`supabase/testes/regras.sql`).
 - [x] `npx supabase db advisors --remote` sem avisos.
-- [ ] Cadastro público desligado no Auth; contas dos admins criadas.
+- [x] Contas dos admins criadas (03/12/2026; senhas temporárias entregues em particular) e login testado: admin lê as tabelas.
+- [ ] Cadastro público desligado no Auth (conferir: `GET /auth/v1/settings` deve mostrar `"disable_signup": true`).
 
 ---
 
