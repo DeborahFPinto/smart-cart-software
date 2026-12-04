@@ -5,7 +5,8 @@
     config.h      configuração (#define)          estado.h   variáveis globais (módulo, carrinho)
     log.h         say/usb/echo/LOG e LED          app.h      produtos, telas, eventos do carrinho, toque
     rfid.h        protocolo, detecção, inventário  comandos_usb.h / diagnostico.h  apoio
-    carrinho.h, yrm100_proto.h (C++ puro, testados no PC), ui_carrinho.h, lcd_ui.h (telas)
+    catalogo_flash.h  catálogo da flash (LittleFS) ou de reserva (produtos.h)
+    carrinho.h, catalogo.h, texto.h, yrm100_proto.h (C++ puro, testados no PC), ui_carrinho.h, lcd_ui.h (telas)
 
   O que este sketch faz:
     1. Abre a UART do ESP32 nos pinos RFID_RX_PIN / RFID_TX_PIN
@@ -15,7 +16,9 @@
          - qualquer leitura de uma tag adiciona o produto; tags do mesmo produto viram 1 linha com quantidade
          - tag sem leitura por CART_AUSENCIA_MS = saiu do cesto -> sai do carrinho sozinha
          - na tela: [-] / [+] ajustam a quantidade; [-] com quantidade 1 pergunta se remove
-       A tela mostra os itens, os preços (produtos.h, gerado de produtos.json) e o total.
+       A tela mostra os itens, os preços e o total. Nomes e preços vêm do CATÁLOGO (catalogo.h): o arquivo
+       /catalogo.json da flash (LittleFS) ou, se ele não existir, o catálogo de reserva do produtos.h.
+       Partição: "Huge APP (3MB No OTA/1MB SPIFFS)" (arduino-cli: --fqbn esp32:esp32:esp32:PartitionScheme=huge_app).
     4. Pisca o LED RGB da placa em verde a cada produto adicionado (opcional)
 
   LIGAÇÃO DO PROJETO: RFID_RX_PIN=3 / RFID_TX_PIN=1 ("modo UART0", conector P1 VIN/TX/RX/GND). Definitiva.
@@ -37,6 +40,7 @@
 
 #include "yrm100_proto.h"
 #include "carrinho.h"
+#include "catalogo.h"
 #include "produtos.h"
 
 #include "config.h"
@@ -44,6 +48,7 @@
 #include "ui_carrinho.h"
 #include "estado.h"
 #include "log.h"
+#include "catalogo_flash.h"
 #include "app.h"
 #include "rfid.h"
 #include "comandos_usb.h"
@@ -53,6 +58,7 @@
 static void announceReady() {
   say("\nPronto! Aproxime uma tag da antena do módulo.\n");
   echo("#READY,%lu,%d\n", (unsigned long)currentBaud, powerDbm);
+  logCatalogo();  // aqui a linha para o PC já está aberta (no modo UART0 ela é a UART do módulo)
   ledWrite(false, false, false);
   if (startInMulti && !multiMode) {
     multiMode = true;
@@ -82,6 +88,7 @@ void setup() {
   say("Motivo do último reset: %s\n", resetReasonText(rr));
   if (rr == ESP_RST_BROWNOUT)
     say("  -> queda de tensão: reforce a alimentação (capacitor maior, cabo/fonte melhor).\n");
+  carregarCatalogo();  // da flash, ou o de reserva (antes de ler qualquer tag)
 
 #if USE_RGB_LED
   pinMode(LED_R, OUTPUT);

@@ -1,27 +1,33 @@
-// SmartCart - aplicação: produtos (produtos.h), montagem das telas, eventos do carrinho e toque.
+// SmartCart - aplicação: produtos (catálogo ativo, catalogo_flash.h), montagem das telas, eventos do carrinho e toque.
 // Faz parte do sketch smartcart.ino: os .h são incluídos em ordem por ele e compilados como um arquivo só.
 #pragma once
 
 // ============================== produtos ====================================
-// Índice do produto da tag em PRODUTOS (produtos.h), ou carrinho::SEM_PRODUTO se ela não está cadastrada.
+// Id do produto da tag no catálogo ativo, ou carrinho::SEM_PRODUTO se ela não está cadastrada.
+// O carrinho agrupa as tags pelo id do produto (ajuste A5): o id não muda quando o catálogo é trocado.
 static int produtoDaTag(const uint8_t* epc, uint8_t len) {
-  char s[2 * yrm100::MAX_EPC + 1];
-  yrm100::toHex(epc, len, s, sizeof s);
-  for (int i = 0; i < N_TAGS_PRODUTOS; i++)
-    if (strcmp(TAGS_PRODUTOS[i].epc, s) == 0) return TAGS_PRODUTOS[i].produto;
-  return carrinho::SEM_PRODUTO;
+  return (int)catalogoAtivo.produtoDaTag(epc, len);
 }
 
 // Nome, preço unitário (centavos; -1 = sem preço) e EPC (hex) de uma linha do carrinho.
+// Nome e preço vêm sempre do catálogo ATIVO (depois de uma troca de catálogo, valem os novos).
+// Produto que saiu do catálogo com a linha no carrinho aparece como "Indisponivel", sem preço.
 // Funciona também com a linha recém-removida (os dados ficam no slot) para os avisos.
 static int32_t infoLinha(int li, char* nome, size_t nomeCap, char* epc, size_t epcCap) {
   const carrinho::Linha& l = cart.linhas[li];
   yrm100::toHex(l.epc, l.epcLen, epc, epcCap);
-  const Produto* p = (l.produto >= 0 && l.produto < N_PRODUTOS) ? &PRODUTOS[l.produto] : nullptr;
+  const catalogo::Produto* p = l.produto != carrinho::SEM_PRODUTO ? catalogoAtivo.produto(l.produto) : nullptr;
   const size_t n = strlen(epc);
+  const char* fim = epc + (n > 6 ? n - 6 : 0);
   if (p && p->nome[0]) snprintf(nome, nomeCap, "%s", p->nome);
-  else snprintf(nome, nomeCap, "Tag %s", epc + (n > 6 ? n - 6 : 0));
-  return p ? p->centavos : -1;
+  else if (l.produto != carrinho::SEM_PRODUTO && !p) snprintf(nome, nomeCap, "Indisponivel %s", fim);
+  else snprintf(nome, nomeCap, "Tag %s", fim);
+  return p ? p->preco : -1;
+}
+
+// Depois de trocar o catálogo (fase 5: download novo): redesenha com os nomes e preços novos.
+static void aoTrocarCatalogo() {
+  uiTick(true);
 }
 
 static void precoTexto(int32_t centavos, char* out, size_t cap) {

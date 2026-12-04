@@ -3,7 +3,7 @@
 //
 // ADICIONAR: qualquer leitura de uma tag que não está no carrinho adiciona o produto dela (sem filtro de RSSI).
 //   Leituras seguidas da mesma tag não duplicam nada.
-// AGRUPAR: tags do mesmo produto (mesmo índice na base) viram UMA linha com quantidade = nº de tags.
+// AGRUPAR: tags do mesmo produto (mesmo id de produto do catálogo) viram UMA linha com quantidade = nº de tags.
 //   Tag sem cadastro (produto = SEM_PRODUTO) vira uma linha própria.
 // REMOVER (automático): uma tag do carrinho que fica cfg.ausenciaMs sem ser lida "saiu do cesto":
 //   a quantidade da linha cai 1 (e a linha some quando chega a 0). Se ela voltar a ser lida, é adicionada de novo.
@@ -92,7 +92,7 @@ class Carrinho {
   }
   bool linhaValida(int l) const { return l >= 0 && l < MAX_LINHAS && linhas[l].usada; }
 
-  // Cada leitura de tag. produto = índice do produto na base (SEM_PRODUTO se a tag não está cadastrada).
+  // Cada leitura de tag. produto = id do produto no catálogo (SEM_PRODUTO se a tag não está cadastrada).
   Evento leitura(const uint8_t* epc, uint8_t len, int produto, uint32_t agora) {
     Evento ev;
     const int ti = acharOuCriarTag(epc, len, produto, agora);
