@@ -105,6 +105,9 @@
 #ifndef LOG_PAGAMENTO
 #define LOG_PAGAMENTO 1     // usado a partir da fase 7
 #endif
+#ifndef LOG_CATALOGO
+#define LOG_CATALOGO 1      // origem (flash/reserva), versão, tamanho e heap livre ao carregar o catálogo
+#endif
 // ============================================================================
 
 #define RFID_ON_UART0 ((RFID_RX_PIN) == 3 && (RFID_TX_PIN) == 1)

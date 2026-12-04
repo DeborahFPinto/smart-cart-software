@@ -32,7 +32,7 @@ Responder e comentar código em **português**; identificadores do firmware tamb
   - nunca use `Serial.print` no firmware; use `say()` (tela), `echo()` (linhas `#...` em ASCII, sem 0xBB e sem bytes ≥ 0x7E)
     ou, para depurar, `LOG(MODULO, ...)` → `#LOG,MODULO,texto` (chave `LOG_<MODULO>` em `config.h`; ver com `tools/monitor_carrinho.py`);
   - o PC enxerga o que o ESP **manda** ao módulo (comandos `BB 00 …` e linhas `#...`), mas não as respostas do módulo.
-- Tags: Impinj H9, EPC de 96 bits (`E2004717…`). Lista em `produtos.json`.
+- Tags: Impinj H9, EPC de 96 bits (`E2004717…`). Lista em `produtos.json` (capturadas); catálogo de reserva em `catalogo_reserva.json`.
 
 ## Estado verificado em 12/11/2026 (notebook do Gabriel, Windows)
 - O ESP aparece como **USB-SERIAL CH340 na COM16**. Os scripts em `tools/` usam `--porta /dev/ttyUSB0` por padrão:
@@ -44,27 +44,32 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 - A porta USB do notebook já travou o CH340 / desligou a porta com o módulo a 26 dBm (alimentação no limite).
 - Para reiniciar o ESP pela USB: abra a porta com DTR = 0 e dê um pulso de RTS (1 → 0). Abrir a porta normalmente **não** reinicia.
 - Não há g++/gcc neste Windows. Use o zig (instalado via `pip install --user ziglang`), que traz um clang:
-  `CXX="python -m ziglang c++" TMPDIR="$TEMP/simtmp" bash test/sim/run_all.sh` (proto + carrinho + 8 cenários x 2 modos).
+  `CXX="python -m ziglang c++" TMPDIR="$TEMP/simtmp" bash test/sim/run_all.sh` (proto + carrinho + catálogo + 10 cenários x 2 modos).
 - Compilar para o ESP32 sem abrir a IDE (o arduino-cli vem dentro da Arduino IDE 2; core esp32 3.3.12 e LovyanGFX instalados):
-  `"/c/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32 firmware/smartcart`
-  (cerca de 2 min na primeira vez; use `--build-path` fixo para recompilar mais rápido.)
+  `"/c/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32:PartitionScheme=huge_app firmware/smartcart`
+  (cerca de 2 min na primeira vez; use `--build-path` fixo para recompilar mais rápido.) Desde a fase 4 a partição é **Huge APP**
+  (ajuste A6: a LittleFS do catálogo usa a partição "spiffs" de 1 MB); na Arduino IDE: *Partition Scheme* → "Huge APP (3MB No OTA/1MB SPIFFS)".
+  Em 03/12/2026 (fase 4): 490 KB de programa (15% de 3 MB), 45 KB de RAM global.
 
 ## Estrutura
 | Caminho | Papel |
 |---|---|
-| `firmware/smartcart/smartcart.ino` | Só `setup()`/`loop()`; inclui os módulos **nesta ordem** (um arquivo só na compilação): `config.h` → `lcd_ui.h` → `ui_carrinho.h` → `estado.h` → `log.h` → `app.h` → `rfid.h` → `comandos_usb.h` → `diagnostico.h` |
+| `firmware/smartcart/smartcart.ino` | Só `setup()`/`loop()`; inclui os módulos **nesta ordem** (um arquivo só na compilação): `yrm100_proto.h` → `carrinho.h` → `catalogo.h` → `produtos.h` → `config.h` → `lcd_ui.h` (inclui `texto.h`) → `ui_carrinho.h` → `estado.h` → `log.h` → `catalogo_flash.h` → `app.h` → `rfid.h` → `comandos_usb.h` → `diagnostico.h` |
 | `firmware/smartcart/config.h` | Todos os `#define` de configuração (dentro de `#ifndef`; o simulador sobrescreve com `-D`) |
 | `firmware/smartcart/estado.h` | Variáveis globais: estado do módulo, estatísticas, tabela de tags do diagnóstico, `cart` |
 | `firmware/smartcart/log.h` | `say`/`usb`/`echo`/`LOG` e LED |
-| `firmware/smartcart/app.h` | Produtos (`produtos.h`), montagem de `CartView`/diagnóstico, `uiTick`, eventos do carrinho, toque |
+| `firmware/smartcart/app.h` | Nome/preço das linhas (catálogo ativo), montagem de `CartView`/diagnóstico, `uiTick`, eventos do carrinho, toque |
 | `firmware/smartcart/rfid.h` | Envio/recepção, comandos do módulo, detecção do baud, inventário, presença das tags |
 | `firmware/smartcart/comandos_usb.h`, `diagnostico.h` | Comandos de texto (só modo bancada/UART2); motivo do reset e sonda do touch |
 | `firmware/smartcart/yrm100_proto.h` | Protocolo YRM100 (C++ puro, testado no PC) |
-| `firmware/smartcart/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa por produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
+| `firmware/smartcart/catalogo.h` | Catálogo (C++ puro): leitor em fluxo do JSON da rota `/catalogo` (sem ArduinoJson), vetores ordenados, busca binária por EPC e id, carga tudo-ou-nada; limites 1000 produtos / 4000 tags (~101 KB) |
+| `firmware/smartcart/texto.h` | `foldAscii` (tira acentos; C++ puro), usado pelo log da tela e pelos nomes do catálogo |
+| `firmware/smartcart/catalogo_flash.h` | `catalogoAtivo`: carrega `/catalogo.json` da LittleFS ou a reserva (`produtos.h`); `logCatalogo()` manda `#LOG,CATALOGO` (com heap livre) no `announceReady` |
+| `firmware/smartcart/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa pelo id do produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
 | `firmware/smartcart/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, obrigado); só redesenha o que mudou |
 | `firmware/smartcart/lcd_ui.h` | Configuração da LovyanGFX + tela de diagnóstico (leituras brutas, RSSI, log) |
 | `firmware/smartcart/experimento_alcance.h` | Diagnóstico de alcance (só entra com `RFID_EXPERIMENTO` 1 ou 2); no PC: `tools/experimento_alcance.py` |
-| `firmware/smartcart/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
+| `firmware/smartcart/produtos.h` | Catálogo de **reserva** (JSON da rota `/catalogo` como texto), **GERADO** por `tools/gerar_produtos_h.py` a partir de `catalogo_reserva.json` (`--baixar` pega o atual da API); não editar à mão |
 | `firmware/smartcart/segredos.exemplo.h` | Modelo do `segredos.h` (Wi-Fi, URL da API, token do carrinho); o `segredos.h` real fica fora do git |
 | `supabase/` | Supabase CLI (`config.jsonc`, `migrations/`, `functions/carrinho/` + `functions/testes/`, `seed.sql`). Rodar com `npx supabase ...` (sem Docker) |
 | `admin/` | PWA do admin (Angular 22 + Material + supabase-js), fase 9+: `npx ng serve` / `npx ng test --watch=false` / `npx ng build`; ver `admin/README.md`. Só usa a chave **pública**. No ar em https://smartcart.169.58.102.121.nip.io (Nginx na VPS do Felipe; publicar: `VPS=root@169.58.102.121 bash tools/publicar_admin_vps.sh`; site do Nginx em `admin/deploy/`) |
@@ -82,7 +87,10 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
   13/11 mostrou que acima de 20 dBm o módulo lê MENOS (alimentação pela USB não aguenta) -> padrão 20 dBm até
   testarem com power bank. Detalhes e tabela no README ("Alcance e potência"); diagnóstico: `RFID_EXPERIMENTO` 1/2.
 - Não existe mais "encostar na antena para remover" (nem botão BOOT). Remoção = automática por ausência ou manual na tela ([-] em qtd 1 → "Sim").
-- Tags do mesmo produto (mesmo `"sku"` em `produtos.json`) agrupam numa linha com quantidade.
+- Tags do mesmo produto (mesmo id de produto no catálogo) agrupam numa linha com quantidade.
+- **Preço mínimo de produto: R$ 5,00** (decisão do Gabriel em 03/12/2026). O Asaas recusa PIX abaixo de R$ 5,00; com
+  todo produto custando pelo menos isso, qualquer compra (até de 1 item) consegue ser paga. Vale para cadastro no admin,
+  `seed.sql` e testes. A função `carrinho` também recusa compra abaixo de R$ 5,00 (`409`), como segunda barreira.
 - Remoção automática: **10 s** sem leitura (decisão do Gabriel em 26/11/2026; os testes do simulador fixam 7 s via -D).
   Gravado na placa e conferido em 03/12/2026 (fase 2).
 - Removido à mão / pago mas ainda lido: a tag fica ignorada até sumir por `CART_AUSENCIA_MS` (senão voltaria na hora).
@@ -96,7 +104,7 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
 - O contrato da API está na seção 4 do plano; se ele mudar, atualizar o plano também.
 
 ## Regras do código
-- `carrinho.h` e `yrm100_proto.h` não podem depender do Arduino (são compilados no PC).
+- `carrinho.h`, `catalogo.h`, `texto.h` e `yrm100_proto.h` não podem depender do Arduino (são compilados no PC).
 - Arduino IDE gera protótipos automáticos: tipos usados em assinaturas precisam ser declarados **antes da 1ª função** do `.ino`.
 - As fontes da tela (FreeSans e Font2/Font4) só têm ASCII: textos de tela **sem acento** (o log passa por `foldAscii`).
 - Os `#define` de configuração ficam em `config.h` dentro de `#ifndef` (o simulador sobrescreve com `-D`).

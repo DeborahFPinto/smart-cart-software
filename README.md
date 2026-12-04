@@ -14,9 +14,13 @@ Sem Wi-Fi, sem banco de dados.
 | `firmware/smartcart/comandos_usb.h`, `diagnostico.h` | Comandos de texto (só bancada/UART2); motivo do reset e sonda do toque |
 | `firmware/smartcart/lcd_ui.h` | Tela (LovyanGFX): configuração do display ST7796 + layout |
 | `firmware/smartcart/yrm100_proto.h` | Protocolo do YRM100 (C++ puro, reaproveitável no firmware final) |
+| `firmware/smartcart/catalogo.h`, `texto.h` | Catálogo de produtos: leitor do JSON da rota `/catalogo` e busca por EPC/id; tirar acentos (C++ puro) |
+| `firmware/smartcart/catalogo_flash.h` | Carrega `/catalogo.json` da flash (LittleFS) ou o catálogo de reserva |
+| `firmware/smartcart/produtos.h` | Catálogo de reserva, **gerado** por `tools/gerar_produtos_h.py` a partir de `catalogo_reserva.json` |
 | `tools/capturar_tags.py` | Lê as tags pela USB e monta `produtos.json` (EPC, nome, preço) |
 | `test/host_test.cpp` | Testa o protocolo no PC |
 | `test/carrinho_test.cpp` | Testa a lógica do carrinho no PC (agrupamento, remoção automática, ajuste manual) |
+| `test/catalogo_test.cpp` | Testa o catálogo no PC (JSON válido/inválido, 1000 produtos e 4000 tags, troca com o carrinho cheio) |
 | `tools/analisar_lacunas.py` | A partir de uma gravação de leituras, simula a remoção automática para vários tempos |
 | `test/sim/` | Roda o sketch + tela contra um YRM100 simulado (`run_all.sh`) e gera prévia aproximada da tela |
 
@@ -68,7 +72,7 @@ O módulo transmite em pulsos (até 26 dBm). Se o sketch avisar "BROWNOUT" no mo
 
 1. Arduino IDE → instalar o pacote **esp32 (Espressif)** em *Gerenciador de Placas*.
 2. *Gerenciador de Bibliotecas* → instalar **LovyanGFX** (autor lovyan03). Sem ela, defina `USE_LCD 0` no `.ino` para rodar sem tela.
-3. Placa: **ESP32 Dev Module**. Abra `firmware/smartcart/smartcart.ino` (pasta e `.ino` com o mesmo nome; `lcd_ui.h` e `yrm100_proto.h` ficam ao lado).
+3. Placa: **ESP32 Dev Module**, *Partition Scheme*: **Huge APP (3MB No OTA/1MB SPIFFS)** (a LittleFS do catálogo usa a partição "spiffs"; no arduino-cli: `--fqbn esp32:esp32:esp32:PartitionScheme=huge_app`). Abra `firmware/smartcart/smartcart.ino` (pasta e `.ino` com o mesmo nome; `lcd_ui.h` e `yrm100_proto.h` ficam ao lado).
 4. **Com o fio TXD do módulo desligado**, grave via micro-USB (se falhar, segure BOOT ao iniciar). Depois religue o fio e dê reset.
 5. Aproxime uma tag H9 a **5–15 cm da face da antena cerâmica**, paralela à antena, longe de metal.
 
@@ -84,7 +88,17 @@ Potência **20 dBm** (`RFID_POWER_DBM`; ver "Alcance e potência") e **sem filtr
 - **Remoção automática:** uma tag do carrinho que fica `CART_AUSENCIA_MS` (padrão **10 s**, escolhido pela equipe em 26/11/2026) **sem nenhuma leitura** é considerada fora do cesto; a quantidade da linha cai 1 (e a linha some no 0). Se ela voltar a ser lida, volta ao carrinho. Desligue com `CART_AUTO_REMOVER 0`. O tempo ainda precisa ser validado: veja "Escolher o tempo da remoção automática" abaixo.
 - **Ajuste manual (tela):** **[+]** / **[−]** mudam a quantidade (para leituras que falharam). **[−]** com quantidade 1 (ou **Remover item** no detalhe) pergunta "Remover do carrinho?" → **Sim** remove; não é preciso aproximar nada da antena.
 - **Removido à mão, mas ainda no cesto:** se a tag continuar sendo lida, ela **não volta** (senão a remoção manual seria desfeita na leitura seguinte). Ela volta a valer depois de `CART_AUSENCIA_MS` sem leitura, ou seja, depois de sair do cesto. O pagamento ("Simular pagamento") faz o mesmo com o carrinho inteiro.
-- **Nomes e preços:** preencha `produtos.json` e rode `python3 tools/gerar_produtos_h.py` para gerar `firmware/smartcart/produtos.h` (provisório; no produto final a base fica na flash e é sincronizada por Wi-Fi). Para **agrupar** tags num produto, dê o mesmo `"sku"` às entradas: `{"epc": "...", "nome": "Leite 1L", "preco": 5.49, "sku": "LEITE-1L"}`. Sem `"sku"`, cada tag é um produto.
+- **Nomes e preços:** vêm do catálogo (ver abaixo). As tags são agrupadas pelo **id do produto** do catálogo.
+
+### Catálogo (`firmware/smartcart/catalogo.h`)
+- **De onde vem:** na inicialização o carrinho monta a LittleFS e lê `/catalogo.json`, no mesmo formato da rota `GET /catalogo` da API (`docs/API.md`). Se o arquivo não existir ou estiver estragado, usa o **catálogo de reserva** compilado no firmware (`produtos.h`). Quem vai gravar o `/catalogo.json` é a rede (fase 5).
+- **Tudo ou nada:** um JSON inválido, cortado ou acima dos limites é recusado inteiro e o catálogo anterior continua valendo. Tag de um produto que não está no catálogo é descartada (e contada no log).
+- **Limites (RNF09):** 1000 produtos e 4000 tags. O catálogo cheio ocupa ~101 KB de RAM (produto: 40 bytes; tag: 16 bytes, EPC em binário) e a busca é binária por EPC e por id. O JSON é lido em fluxo (um byte de cada vez), sem carregar o arquivo inteiro na memória: o JSON cheio tem ~250 KB e a placa não tem PSRAM.
+- **Nomes:** os acentos são tirados ao carregar (as fontes da tela só têm ASCII) e o nome é cortado em 30 caracteres.
+- **Troca de catálogo com itens no carrinho:** as linhas guardam o id do produto; nome e preço passam a ser os do catálogo novo. Produto que saiu do catálogo aparece como "Indisponivel" e fica fora do total.
+- **Log:** a tela mostra `Catalogo (flash|reserva): versao N, P produtos, T tags` (e o motivo, se usou a reserva); o PC recebe `#LOG,CATALOGO,...` com o tamanho em bytes e o heap livre.
+- **Atualizar a reserva:** `python tools/gerar_produtos_h.py --baixar` baixa o catálogo atual da API (URL e token do `segredos.h`) para `catalogo_reserva.json` e gera o `produtos.h`. Sem `--baixar`, gera a partir do `catalogo_reserva.json` (ou de um `produtos.json` no formato antigo, passado como argumento).
+- **Preço mínimo:** todo produto custa pelo menos **R$ 5,00** (mínimo do PIX no Asaas); o gerador avisa se algum custar menos.
 
 #### Escolher o tempo da remoção automática
 Uma remoção falsa acontece quando um produto **parado** no cesto fica T segundos sem ser lido. Em vez de gravar o firmware com 5, 7 e 10 s, grave as leituras **uma vez** e simule todos os T no PC:
@@ -156,6 +170,6 @@ Pegadinhas nos materiais: (a) o "Quick use" rotula `07 D0` como 26 dBm, mas o pr
 
 ## 5. O que foi (e o que não foi) verificado
 
-**Verificado no PC:** o protocolo gera exatamente os bytes dos manuais/repositórios e o parser recupera frames com ruído e checksum errado (`test/host_test.cpp`); o sketch compila e roda de ponta a ponta, **nos dois modos de ligação** (UART0 e UART2), em 8 cenários contra um YRM100 simulado (ligação ok, baud 9600, módulo sem energia, lixo na linha, módulo que liga depois, comandos do Serial Monitor, carrinho com leitura intermitente e remoção automática, interface de toque com +/−): `test/sim/run_all.sh` (no Windows: `CXX="python -m ziglang c++" bash test/sim/run_all.sh`). A lógica do carrinho tem testes próprios em `test/carrinho_test.cpp`. Em 12/11/2026 o sketch também foi compilado com a toolchain real do ESP32 (core 3.3.12) e a LovyanGFX real. No modo UART0 o teste confirma que o sketch **nunca** escreve no Serial. O conteúdo desenhado na tela também é conferido (tags, RSSI, avisos) e uma prévia aproximada em PNG é gerada.
+**Verificado no PC:** o protocolo gera exatamente os bytes dos manuais/repositórios e o parser recupera frames com ruído e checksum errado (`test/host_test.cpp`); o sketch compila e roda de ponta a ponta, **nos dois modos de ligação** (UART0 e UART2), em 10 cenários contra um YRM100 simulado (ligação ok, baud 9600, módulo sem energia, lixo na linha, módulo que liga depois, comandos do Serial Monitor, carrinho com leitura intermitente e remoção automática, interface de toque com +/−, catálogo da flash com troca de catálogo, arquivo estragado → reserva): `test/sim/run_all.sh` (no Windows: `CXX="python -m ziglang c++" bash test/sim/run_all.sh`). A lógica do carrinho e o catálogo têm testes próprios em `test/carrinho_test.cpp` e `test/catalogo_test.cpp`. Em 12/11/2026 o sketch também foi compilado com a toolchain real do ESP32 (core 3.3.12) e a LovyanGFX real. No modo UART0 o teste confirma que o sketch **nunca** escreve no Serial. O conteúdo desenhado na tela também é conferido (tags, RSSI, avisos) e uma prévia aproximada em PNG é gerada.
 
 **Não verificado:** (1) a compilação com a toolchain real do ESP32 e com a **biblioteca LovyanGFX real** — usei uma versão mínima simulada, então nomes de campos da configuração do display podem precisar de ajuste na primeira compilação; (2) a aparência real da tela (fontes, cores, orientação — a prévia usa outra fonte); (3) o comportamento com o hardware. A primeira gravação é o teste definitivo; se algo falhar, mande a mensagem de erro de compilação ou uma foto da tela.
