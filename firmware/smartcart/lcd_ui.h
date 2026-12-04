@@ -58,6 +58,7 @@ struct UiState {
   char lastEpc[128] = {0};
   int lastRssi = 0;
   const char* hint = "";
+  char rede[72] = "";  // linha de rede/catálogo (rodapé): "WiFi ok | catalogo v17 (rede) | sinc ha 2 min"
   // Se line1 != nullptr (e o módulo estiver ok), o resumo usa estas linhas em vez do texto padrão.
   // tom: 0 apagado, 1 verde, 2 amarelo, 3 vermelho, 4 branco
   const char* line1 = nullptr;
@@ -172,8 +173,9 @@ static const int ROW_Y0 = 104;  // início da lista
 static const int ROW_H = 32;
 static const int LOG_Y0 = ROW_Y0 + UI_MAX_ROWS * ROW_H + 4;
 static const int LOG_H = 16;
-static const int LOG_LINES = 5;
-static const int LOG_CHARS = 50;  // cabe em 480 px com a Font2 (estimativa conservadora)
+static const int LOG_LINES = 4;  // + 1 linha de rede/catálogo embaixo (REDE_Y)
+static const int LOG_CHARS = 50;
+static const int REDE_Y = LOG_Y0 + LOG_LINES * LOG_H;  // cabe em 480 px com a Font2 (estimativa conservadora)
 
 // ------------------------ cache: só redesenha o que mudou --------------------
 static const int N_CELLS = 4 + UI_MAX_ROWS * 2 + LOG_LINES;
@@ -184,7 +186,7 @@ static bool cellChanged(int id, const char* key) {
   cellKey[id][sizeof cellKey[id] - 1] = '\0';
   return true;
 }
-enum { CELL_STATUS = 0, CELL_SUM1, CELL_SUM2, CELL_RESERVED, CELL_ROW0, CELL_LOG0 = CELL_ROW0 + UI_MAX_ROWS * 2 };
+enum { CELL_STATUS = 0, CELL_SUM1, CELL_SUM2, CELL_REDE, CELL_ROW0, CELL_LOG0 = CELL_ROW0 + UI_MAX_ROWS * 2 };
 
 static void text(int x, int y, const char* s, uint16_t fg, uint16_t bg, const lgfx::IFont* font, float size = 1.0f) {
   tft.setFont(font);
@@ -389,6 +391,12 @@ void uiRender(const UiState& s) {
     else if (!strncmp(line, "[-]", 3)) c = C_WARN;
     else if (!strncmp(line, "***", 3) || !strncmp(line, "(!)", 3)) c = C_BAD;
     text(6, y, line, c, C_BG, F_SMALL);
+  }
+
+  // ---- rede e catálogo (fase 5) ----
+  if (cellChanged(CELL_REDE, s.rede)) {
+    tft.fillRect(0, REDE_Y, W, LOG_H, C_BG);
+    text(6, REDE_Y, s.rede, strncmp(s.rede, "WiFi ok", 7) ? C_DIM : C_OK, C_BG, F_SMALL);
   }
 }
 
