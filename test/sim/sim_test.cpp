@@ -465,6 +465,12 @@ int main(int argc, char** argv) {
       expectTrue("log do catálogo novo (origem rede)", ch.find("#LOG,CATALOGO,rede: versao 99, 2 produtos, 2 tags,") != std::string::npos);
       expectTrue("leite com o preço novo na tela", bodyNow("Leite Integral") && bodyNow("R$ 6,00"));
       expectTrue("log da falha do status", ch.find("#LOG,REDE,status falhou (500): erro interno\n") != std::string::npos);
+      {
+        char r[80];
+        redeResumo(r, sizeof r);
+        expectTrue("diagnóstico mostra a falha até dar certo de novo",
+                   std::string(r).find("| erro status 500 erro interno") != std::string::npos);
+      }
       runUntil(t0 + 26200);  // falhou em t0 + ~20,1 s -> tenta de novo em REDE_REPETIR_MS (5 s no teste)
       {
         auto sts = pedidosDe(api::P_STATUS);

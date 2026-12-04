@@ -21,7 +21,7 @@ static struct {
   bool wifi = false;          // conectado agora
   bool sincronizou = false;   // já recebeu uma resposta do catálogo (200 ou 304)
   uint32_t sincMs = 0;        // millis() dessa resposta
-  char erro[48] = "";         // última falha (aparece no diagnóstico)
+  char erro[48] = "";         // última falha (aparece no diagnóstico até o próximo pedido que der certo)
 } rede;
 
 static api::Periodico agendaCatalogo(REDE_CATALOGO_MS, REDE_REPETIR_MS);
@@ -67,6 +67,7 @@ static void tratarResposta(api::Resposta& r) {
       agendaCatalogo.respondeu();
       rede.sincronizou = true;
       rede.sincMs = agora;
+      rede.erro[0] = '\0';
       if (r.catalogo) {
         catalogoAtivo = std::move(*r.catalogo);  // o catálogo anterior é liberado aqui
         delete r.catalogo;
@@ -83,11 +84,13 @@ static void tratarResposta(api::Resposta& r) {
       agendaCatalogo.respondeu();
       rede.sincronizou = true;
       rede.sincMs = agora;
+      rede.erro[0] = '\0';
       LOG(REDE, "catalogo em dia (versao %lu)", (unsigned long)catalogoAtivo.versao());
       break;
     case api::R_STATUS_OK:
       agendaStatus.respondeu();
       desconhecidos.confirmarEnvio(desconhecidosEnviados);
+      rede.erro[0] = '\0';
       LOG(REDE, "status enviado (%d tag(s) sem cadastro)", desconhecidosEnviados);
       desconhecidosEnviados = 0;
       break;
@@ -98,8 +101,8 @@ static void tratarResposta(api::Resposta& r) {
         agendaStatus.falhou(agora);
         desconhecidosEnviados = 0;  // continuam na lista para o próximo envio
       }
-      snprintf(rede.erro, sizeof rede.erro, "%s %d %s", r.pedido == api::P_CATALOGO ? "catalogo" : "status", r.status,
-               r.texto);
+      snprintf(rede.erro, sizeof rede.erro, "erro %s %d %.24s", r.pedido == api::P_CATALOGO ? "catalogo" : "status",
+               r.status, r.texto);
       LOG(REDE, "%s falhou (%d): %s", r.pedido == api::P_CATALOGO ? "catalogo" : "status", r.status, r.texto);
       break;
     case api::R_LOG:
@@ -138,8 +141,10 @@ static void redeTick() {
 
 // Uma linha para a tela de diagnóstico: "WiFi ok | catalogo v17 (rede) | sinc ha 2 min".
 static void redeResumo(char* out, size_t cap) {
-  char sinc[24];
-  if (!rede.sincronizou) {
+  char sinc[52];
+  if (rede.erro[0]) {
+    snprintf(sinc, sizeof sinc, "%s", rede.erro);
+  } else if (!rede.sincronizou) {
     snprintf(sinc, sizeof sinc, "sem sinc");
   } else {
     const uint32_t s = (millis() - rede.sincMs) / 1000;
