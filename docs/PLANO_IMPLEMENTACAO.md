@@ -269,19 +269,22 @@ Branch `fase-05-rede` · RF04, RNF08 · depende de: 3, 4
 o status.
 
 **Tarefas**
-- [ ] `segredos.h` (fora do git): SSID, senha, URL base das funções, id e token do carrinho (`tools/novo_carrinho.py`).
-- [ ] `rede.h`: tarefa FreeRTOS no **núcleo 0**; fila de pedidos (o `loop` põe, a tarefa executa) e fila de respostas
-      (o `loop` lê sem esperar). Reconexão com espera crescente (1, 2, 4… até 60 s).
-- [ ] HTTPS com `WiFiClientSecure` + `setInsecure()` por enquanto (o certificado entra na fase 8); timeout de 8 s.
-- [ ] Catálogo: `GET /catalogo?versao=<atual>` na inicialização e a cada **5 min** (o "X" do RF04 = 300 s, em `config.h`).
-      Se vier `200`: grava em `/catalogo.tmp`, valida, renomeia para `/catalogo.json` e avisa o `loop`, que faz a troca
-      (nunca no meio de uma leitura).
-- [ ] Status: `POST /status` a cada 5 min com `bateria` (`null` até a fase 8), `fw` (`FW_VERSAO` em `config.h`) e os
-      EPCs lidos sem produto (sem repetir, no máximo 20).
-- [ ] `api.h` (C++ puro): monta e lê os JSON do contrato; testes no PC (`test/api_test.cpp`).
-- [ ] Tela: ícone de Wi-Fi no cabeçalho (conectado / sem rede); na tela de diagnóstico, a versão do catálogo e a hora da
-      última sincronização.
-- [ ] O simulador compila com a rede desligada (`USE_REDE 0`); a lógica testável fica em `api.h`.
+- [x] `segredos.h` (fora do git): SSID, senha, URL base das funções, id e token do carrinho (`tools/novo_carrinho.py`).
+      Sem ele o firmware compila sem rede (`USE_REDE 0`, via `__has_include` no `config.h`).
+- [x] `rede.h` + `rede_wifi.h`: tarefa FreeRTOS no **núcleo 0**; fila de pedidos (o `loop` põe, a tarefa executa) e fila de
+      respostas (o `loop` lê sem esperar). Reconexão com espera crescente (1, 2, 4… até 60 s). A tarefa não escreve na
+      tela nem na serial (no modo UART0 a serial é a linha do módulo): o log dela vai pela fila e o `loop` imprime.
+- [x] HTTPS com `WiFiClientSecure` + `setInsecure()` por enquanto (o certificado entra na fase 8); timeout de 8 s.
+- [x] Catálogo: `GET /catalogo?versao=<atual>` na inicialização e a cada **5 min** (`REDE_CATALOGO_MS` em `config.h`).
+      Se vier `200`: grava em `/catalogo.tmp`, valida, renomeia para `/catalogo.json` e entrega o catálogo já montado
+      (na tarefa de rede); o `loop` só troca o ponteiro (nunca no meio de uma leitura). Falha: tenta de novo em 30 s.
+- [x] Status: `POST /status` a cada 5 min (e ao ligar) com `bateria` (`null` até a fase 8), `fw` (`FW_VERSAO` em
+      `config.h`) e os EPCs lidos sem produto (sem repetir, no máximo 20; saem da lista quando a API confirma).
+- [x] `api.h` (C++ puro): monta e lê os JSON do contrato; testes no PC (`test/api_test.cpp`).
+- [x] Tela: ícone de Wi-Fi no cabeçalho (conectado / sem rede); na tela de diagnóstico, a versão do catálogo e há quanto
+      tempo sincronizou (o carrinho não tem relógio).
+- [x] O simulador usa um transporte de mentira (`USE_REDE 2`): o cenário 11 testa catálogo, status, tag sem cadastro,
+      troca de catálogo e Wi-Fi caindo, sem ESP32.
 
 **Pronto quando** (marco M1)
 - [ ] Preço alterado no painel do Supabase aparece no carrinho em **até 5 min**, sem reiniciar.
