@@ -1,13 +1,13 @@
 {
-  "name": "SmartCart Admin",
-  "short_name": "SmartCart",
+  "name": "Smart Cart Admin",
+  "short_name": "Smart Cart",
   "description": "Administração do SmartCart: produtos, tags, vendas e carrinhos.",
   "lang": "pt-BR",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",
-  "theme_color": "#006e1c",
-  "background_color": "#ffffff",
+  "theme_color": "#70020f",
+  "background_color": "#70020f",
   "icons": [
     {
       "src": "icons/icon-72x72.png",

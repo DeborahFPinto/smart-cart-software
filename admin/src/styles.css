@@ -1,120 +1,288 @@
-/* Estilos globais do admin. Cores vêm do tema do Material (variáveis --mat-sys-*). */
+/* Estilos globais do admin. Cores: variáveis --sc-* (marca) e --mat-sys-* (Material) de material-theme.scss. */
 * {
   box-sizing: border-box;
 }
 
-/* Cabeçalho padrão de cada página: título à esquerda, ações à direita; quebra no celular. */
+/* ---------- Página ---------- */
 .pagina {
-  padding: 24px;
-  max-width: 1200px;
+  width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
+  padding: 24px 32px 48px;
 }
 .pagina-topo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
-  margin-bottom: 16px;
+  gap: 8px 12px;
+  margin-bottom: 4px;
 }
+/* Título da página no estilo do site: Anton, vinho, em caixa normal. */
 .pagina-topo h1 {
-  font: var(--mat-sys-headline-small);
-  margin: 0;
   flex: 1 1 auto;
+  margin: 0;
+  font-family: var(--sc-cartaz);
+  font-weight: 400;
+  font-size: 2.5rem;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+  color: var(--sc-vinho);
+  text-wrap: balance;
 }
 .pagina-sub {
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
-  margin: -8px 0 16px;
+  text-wrap: pretty;
+  margin: 0 0 20px;
+  min-height: 1.25rem; /* reservado: o texto chega com os dados e não empurra nada */
+  font: var(--mat-sys-body-medium);
+  color: var(--sc-texto-2);
 }
-@media (max-width: 599px) {
+@media (max-width: 839px) {
   .pagina {
-    padding: 16px 12px;
+    padding: 16px 16px 32px;
+  }
+  .pagina-topo h1 {
+    font-size: 2rem;
   }
 }
 
-/* Tabelas: rolam na horizontal no celular em vez de espremer as colunas. */
-.tabela-caixa {
-  overflow-x: auto;
-  border-radius: 12px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
+/* Barra de ferramentas da página (busca, filtros, botões). */
+.ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
 }
-.tabela-caixa table {
-  width: 100%;
-  min-width: 640px;
+.ferramentas .busca {
+  flex: 1 1 280px;
+  max-width: 420px;
 }
-.tabela-caixa tr.mat-mdc-row.clicavel {
-  cursor: pointer;
-}
-.tabela-caixa tr.mat-mdc-row.clicavel:hover {
-  background: var(--mat-sys-surface-container-low);
-}
-.tabela-vazia {
-  padding: 32px 16px;
-  text-align: center;
-  color: var(--mat-sys-on-surface-variant);
+@media (max-width: 839px) {
+  .ferramentas .busca {
+    max-width: none;
+  }
 }
 
+/* ---------- Caixa (tabela no computador, lista no celular) ---------- */
+.caixa {
+  border-radius: 16px;
+  border: 1px solid var(--sc-fio);
+  background: var(--mat-sys-surface);
+  overflow: hidden;
+}
+.caixa table {
+  width: 100%;
+}
+.caixa .mat-mdc-header-cell {
+  font: var(--mat-sys-label-large);
+  color: var(--sc-texto-2);
+  background: var(--sc-rosa-claro);
+}
+.caixa tr.mat-mdc-row.clicavel {
+  cursor: pointer;
+}
+.caixa tr.mat-mdc-row.clicavel:hover {
+  background: var(--sc-rosa-claro);
+}
+.caixa tr.mat-mdc-row:focus-visible {
+  outline-offset: -2px;
+}
+.caixa .mat-mdc-paginator {
+  border-top: 1px solid var(--sc-fio);
+}
+
+/* Lista do celular: uma linha tocável por item (no lugar da tabela, que não cabe). */
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lista > li + li {
+  border-top: 1px solid var(--sc-fio);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.item {
+  cursor: pointer;
+}
+button.item:active {
+  background: var(--sc-rosa-claro);
+}
+.item-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.item-titulo {
+  font: var(--mat-sys-title-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: var(--mat-sys-body-medium);
+  color: var(--sc-texto-2);
+}
+.item-fim {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.mais {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-top: 1px solid var(--sc-fio);
+}
+
+.vazio {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--sc-texto-2);
+}
+.vazio strong {
+  display: block;
+  margin-bottom: 4px;
+  font: var(--mat-sys-title-medium);
+  color: var(--mat-sys-on-surface);
+}
+
+/* Esqueleto: linhas cinza no lugar exato do conteúdo enquanto carrega (nada pula quando os dados chegam). */
+.esqueleto {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--sc-neutro-fundo) 0%, #f7f1f1 50%, var(--sc-neutro-fundo) 100%);
+  background-size: 200% 100%;
+  animation: brilho 1.4s ease-in-out infinite;
+}
+@keyframes brilho {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+  }
+}
+
+/* ---------- Números, códigos, textos ---------- */
 .num {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
 }
 .mono {
-  font-family: 'Roboto Mono', monospace;
-  font-size: 13px;
+  font-family: var(--sc-mono);
+  font-size: 0.8125rem;
   letter-spacing: 0.02em;
 }
 .sutil {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--sc-texto-2);
   font: var(--mat-sys-body-small);
 }
+.sem-quebra {
+  white-space: nowrap;
+}
 
-/* Etiqueta pequena de situação (status de venda, ativo/inativo, online/offline). */
+/* Selo (pílula) de situação: status da venda, estoque, online/offline, inativo. */
 .selo {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
   border-radius: 999px;
   font: var(--mat-sys-label-medium);
+  font-weight: 600;
   white-space: nowrap;
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface-variant);
+  background: var(--sc-neutro-fundo);
+  color: var(--sc-neutro);
 }
 .selo.ok {
-  background: #d7f5df;
-  color: #0f5428;
+  background: var(--sc-ok-fundo);
+  color: var(--sc-ok);
 }
 .selo.aviso {
-  background: #fff0c2;
-  color: #6b4b00;
+  background: var(--sc-aviso-fundo);
+  color: var(--sc-aviso);
 }
 .selo.erro {
-  background: #ffdad6;
-  color: #93000a;
+  background: var(--sc-erro-fundo);
+  color: var(--sc-erro);
+}
+.selo .ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-/* Mensagem de erro de carregamento com botão de tentar de novo. */
+/* Erro de carregamento com "tentar de novo". */
 .falha {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 12px 16px;
   margin-bottom: 16px;
   border-radius: 12px;
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
+  background: var(--sc-erro-fundo);
+  color: var(--sc-erro);
 }
 .falha span {
-  flex: 1;
+  flex: 1 1 200px;
 }
 
-/* Diálogos: campos ocupam a largura toda. */
-.form-coluna {
+/* ---------- Formulários e diálogos ---------- */
+.form-coluna,
+.mat-mdc-dialog-content.form-coluna {
+  /* dentro do diálogo o Material põe display: block; o seletor duplo vence */
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: min(420px, 80vw);
+  gap: 16px;
+  width: min(440px, 100%);
+}
+.form-coluna mat-form-field {
+  width: 100%;
+}
+/* o rótulo flutuante do campo contornado sobe uns 8px: espaço para ele não encostar na borda de cima */
+.mat-mdc-dialog-content.form-coluna {
+  padding-top: 12px !important;
+}
+/* Títulos dos diálogos com a mesma voz dos títulos de página (variáveis do próprio Material) */
+html {
+  --mat-dialog-subhead-font: var(--sc-cartaz);
+  --mat-dialog-subhead-weight: 400;
+  --mat-dialog-subhead-size: 1.75rem;
+  --mat-dialog-subhead-line-height: 1.25;
+  --mat-dialog-subhead-tracking: 0.005em;
+  --mat-dialog-subhead-color: var(--sc-vinho);
+}
+.mat-mdc-dialog-title {
+  text-wrap: balance;
 }
 .form-linha {
   display: flex;
@@ -122,4 +290,48 @@
 }
 .form-linha > * {
   flex: 1;
+  min-width: 0;
+}
+.dialogo-erro {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--sc-erro-fundo);
+  color: var(--sc-erro);
+  font: var(--mat-sys-body-medium);
+}
+
+/* No celular os diálogos de edição ocupam a tela toda (teclado + campos sem aperto). */
+.dialogo-cheio {
+  max-width: 100vw !important;
+}
+.dialogo-cheio .mat-mdc-dialog-surface {
+  border-radius: 0 !important;
+}
+.dialogo-cheio .mat-mdc-dialog-content {
+  max-height: none;
+  flex: 1;
+}
+.dialogo-cheio .mat-mdc-dialog-container {
+  height: 100dvh;
+}
+.dialogo-cheio form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.dialogo-cheio .mat-mdc-dialog-actions {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--sc-fio);
+}
+.dialogo-cheio .form-coluna {
+  width: 100%;
+}
+
+/* Botão flutuante de ação principal no celular (acima da navegação inferior). */
+.acao-flutuante {
+  position: fixed !important;
+  right: 16px;
+  bottom: calc(var(--sc-rodape-nav) + 16px + env(safe-area-inset-bottom));
+  z-index: 5;
 }

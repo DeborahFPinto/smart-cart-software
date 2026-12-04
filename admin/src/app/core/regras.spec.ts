@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carrinhoOnline, nivelEstoque } from './regras';
+import { carrinhoOnline, nivelEstoque, precoAbaixoDoMinimo } from './regras';
 
 describe('carrinho online', () => {
   const agora = new Date('2026-12-03T12:00:00Z');
@@ -20,5 +20,19 @@ describe('estoque', () => {
     expect(nivelEstoque(5)).toBe('baixo');
     expect(nivelEstoque(0)).toBe('baixo');
     expect(nivelEstoque(-1)).toBe('negativo');
+  });
+});
+
+describe('preço mínimo (R$ 5,00, mínimo do PIX no Asaas)', () => {
+  it('recusa produto à venda abaixo de R$ 5,00', () => {
+    expect(precoAbaixoDoMinimo(499, true)).toBe(true);
+    expect(precoAbaixoDoMinimo(0, true)).toBe(true);
+  });
+  it('aceita R$ 5,00 em diante', () => {
+    expect(precoAbaixoDoMinimo(500, true)).toBe(false);
+    expect(precoAbaixoDoMinimo(2790, true)).toBe(false);
+  });
+  it('não vale para produto fora de venda', () => {
+    expect(precoAbaixoDoMinimo(100, false)).toBe(false);
   });
 });

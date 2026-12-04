@@ -1,0 +1,552 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T02:14:29+00:00",
+  "title": "Design System: SmartCart Admin",
+  "extensions": {
+    "colorMeta": {
+      "vinho": {
+        "role": "primary",
+        "displayName": "Vinho de Cartaz",
+        "canonical": "#70020f",
+        "tonalRamp": [
+          "#410005",
+          "#68000c",
+          "#8a1a1f",
+          "#ab3333",
+          "#ee6460",
+          "#ffb3ae",
+          "#ffdad7",
+          "#ffedeb"
+        ]
+      },
+      "vinho-escuro": {
+        "role": "primary",
+        "displayName": "Vinho Fundo",
+        "canonical": "#4f000a",
+        "tonalRamp": [
+          "#410005",
+          "#68000c",
+          "#8a1a1f",
+          "#ab3333",
+          "#ee6460",
+          "#ffb3ae",
+          "#ffdad7",
+          "#ffedeb"
+        ]
+      },
+      "on-vinho": {
+        "role": "primary",
+        "displayName": "Branco sobre Vinho",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#410005",
+          "#68000c",
+          "#8a1a1f",
+          "#ab3333",
+          "#ee6460",
+          "#ffb3ae",
+          "#ffdad7",
+          "#ffedeb"
+        ]
+      },
+      "rosa": {
+        "role": "primary",
+        "displayName": "Rosa de Etiqueta",
+        "canonical": "#fedee1",
+        "tonalRamp": [
+          "#410005",
+          "#68000c",
+          "#8a1a1f",
+          "#ab3333",
+          "#ee6460",
+          "#ffb3ae",
+          "#ffdad7",
+          "#ffedeb"
+        ]
+      },
+      "rosa-claro": {
+        "role": "primary",
+        "displayName": "Rosa Sussurro",
+        "canonical": "#fff1f2",
+        "tonalRamp": [
+          "#410005",
+          "#68000c",
+          "#8a1a1f",
+          "#ab3333",
+          "#ee6460",
+          "#ffb3ae",
+          "#ffdad7",
+          "#ffedeb"
+        ]
+      },
+      "rosa-sobre-vinho": {
+        "role": "primary",
+        "displayName": "Rosa sobre Vinho",
+        "canonical": "#f4c6cb",
+        "tonalRamp": [
+          "#400c12",
+          "#6b151e",
+          "#961d2a",
+          "#c02536",
+          "#de5463",
+          "#ea949d",
+          "#f5ccd0",
+          "#fbeaeb"
+        ]
+      },
+      "vinho-suave": {
+        "role": "primary",
+        "displayName": "Vinho Suave",
+        "canonical": "#6d2a31",
+        "tonalRamp": [
+          "#371519",
+          "#5c2329",
+          "#81323a",
+          "#a6404a",
+          "#c66c75",
+          "#dca3a9",
+          "#eed3d6",
+          "#f8edee"
+        ]
+      },
+      "vinho-claro": {
+        "role": "primary",
+        "displayName": "Vinho Desbotado",
+        "canonical": "#c98a92",
+        "tonalRamp": [
+          "#34181c",
+          "#57282e",
+          "#7a3841",
+          "#9d4853",
+          "#bf737d",
+          "#d7a8ae",
+          "#ecd5d8",
+          "#f7eeef"
+        ]
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Branco",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#201a1b",
+          "#352f30",
+          "#4c4546",
+          "#655c5d",
+          "#968d8e",
+          "#cbc2c3",
+          "#ece1e1",
+          "#f8f0f0"
+        ]
+      },
+      "fundo": {
+        "role": "neutral",
+        "displayName": "Papel Rosado",
+        "canonical": "#fbf6f6",
+        "tonalRamp": [
+          "#201a1b",
+          "#352f30",
+          "#4c4546",
+          "#655c5d",
+          "#968d8e",
+          "#cbc2c3",
+          "#ece1e1",
+          "#f8f0f0"
+        ]
+      },
+      "fio": {
+        "role": "neutral",
+        "displayName": "Fio",
+        "canonical": "#ead9da",
+        "tonalRamp": [
+          "#311b1d",
+          "#522d30",
+          "#734043",
+          "#945256",
+          "#b67c7f",
+          "#d2adaf",
+          "#e9d8d9",
+          "#f6efef"
+        ]
+      },
+      "texto-2": {
+        "role": "neutral",
+        "displayName": "Texto Secundário",
+        "canonical": "#5b4446",
+        "tonalRamp": [
+          "#2c2122",
+          "#493738",
+          "#664c4f",
+          "#836265",
+          "#a88a8d",
+          "#c8b6b8",
+          "#e5dcdd",
+          "#f4f0f1"
+        ]
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Pago / Online",
+        "canonical": "#1d6b3a",
+        "tonalRamp": [
+          "#103c21",
+          "#1b6436",
+          "#268c4c",
+          "#31b562",
+          "#5ed38a",
+          "#9be4b6",
+          "#cff2dc",
+          "#ebfaf0"
+        ]
+      },
+      "ok-fundo": {
+        "role": "status",
+        "displayName": "Fundo de Pago",
+        "canonical": "#dcf3e3",
+        "tonalRamp": [
+          "#103c21",
+          "#1b6436",
+          "#268c4c",
+          "#31b562",
+          "#5ed38a",
+          "#9be4b6",
+          "#cff2dc",
+          "#ebfaf0"
+        ]
+      },
+      "aviso": {
+        "role": "status",
+        "displayName": "Aguardando",
+        "canonical": "#6e4a00",
+        "tonalRamp": [
+          "#4c3300",
+          "#805600",
+          "#b27800",
+          "#e69a00",
+          "#ffbc33",
+          "#ffd580",
+          "#ffebc2",
+          "#fff7e5"
+        ]
+      },
+      "aviso-fundo": {
+        "role": "status",
+        "displayName": "Fundo de Aguardando",
+        "canonical": "#ffefc7",
+        "tonalRamp": [
+          "#4c3300",
+          "#805600",
+          "#b27800",
+          "#e69a00",
+          "#ffbc33",
+          "#ffd580",
+          "#ffebc2",
+          "#fff7e5"
+        ]
+      },
+      "erro": {
+        "role": "status",
+        "displayName": "Erro / Sem estoque",
+        "canonical": "#a8131a",
+        "tonalRamp": [
+          "#45080b",
+          "#730d12",
+          "#a01219",
+          "#ce1720",
+          "#ea484f",
+          "#f28c91",
+          "#f9c8ca",
+          "#fce8e9"
+        ]
+      },
+      "erro-fundo": {
+        "role": "status",
+        "displayName": "Fundo de Erro",
+        "canonical": "#ffe1de",
+        "tonalRamp": [
+          "#45080b",
+          "#730d12",
+          "#a01219",
+          "#ce1720",
+          "#ea484f",
+          "#f28c91",
+          "#f9c8ca",
+          "#fce8e9"
+        ]
+      },
+      "neutro": {
+        "role": "status",
+        "displayName": "Cancelado / Offline",
+        "canonical": "#5d5556",
+        "tonalRamp": [
+          "#282525",
+          "#433d3e",
+          "#5d5556",
+          "#786e6f",
+          "#9e9496",
+          "#c2bcbd",
+          "#e2dfdf",
+          "#f3f2f2"
+        ]
+      },
+      "neutro-fundo": {
+        "role": "status",
+        "displayName": "Fundo Neutro e Esqueleto",
+        "canonical": "#efe8e8",
+        "tonalRamp": [
+          "#282525",
+          "#433d3e",
+          "#5d5556",
+          "#786e6f",
+          "#9e9496",
+          "#c2bcbd",
+          "#e2dfdf",
+          "#f3f2f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Só o 'Smart Cart' do painel de marca no login (4.5rem no celular)."
+      },
+      "preco-g": {
+        "displayName": "Preço G",
+        "purpose": "Faturamento de hoje no cartaz do Painel."
+      },
+      "headline": {
+        "displayName": "Título de página",
+        "purpose": "Título de cada página e do login, Anton vinho; 2rem abaixo de 840 px."
+      },
+      "headline-dialogo": {
+        "displayName": "Título de diálogo",
+        "purpose": "Título de todo diálogo, via --mat-dialog-subhead-*."
+      },
+      "preco-m": {
+        "displayName": "Preço M",
+        "purpose": "Números da faixa da semana (1.625rem no celular)."
+      },
+      "preco-p": {
+        "displayName": "Preço P",
+        "purpose": "Preço em listas e tabelas (1.375rem em células)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título dos blocos do Painel (title-large do Material, peso 600)."
+      },
+      "title-item": {
+        "displayName": "Title de item",
+        "purpose": "Título da linha de lista e cabeçalhos dentro do cartaz (title-medium)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto corrido, células, subtítulo de página (body-medium)."
+      },
+      "body-large": {
+        "displayName": "Body grande",
+        "purpose": "Rótulos da faixa, ranking, explicações (body-large); limite de 68ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Texto dos selos (label-medium 600)."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "EPC, SKU, firmware, comandos."
+      }
+    },
+    "shadows": [
+      {
+        "name": "anel-online",
+        "value": "inset 0 0 0 2px #70020f",
+        "purpose": "Estado: cartão de carrinho online troca o fio por anel interno vinho. Não é sombra decorativa."
+      },
+      {
+        "name": "foco",
+        "value": "outline: 2px solid #70020f; outline-offset: 2px",
+        "purpose": "Foco de teclado global (offset -2px em linhas de tabela)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "estado-nav",
+        "value": "150ms ease-out",
+        "purpose": "Fundo e cor dos destinos do menu e da pílula da aba."
+      },
+      {
+        "name": "brilho-esqueleto",
+        "value": "1.4s ease-in-out infinite",
+        "purpose": "Brilho do esqueleto; desligado com prefers-reduced-motion."
+      },
+      {
+        "name": "girar-atualizar",
+        "value": "0.9s linear infinite",
+        "purpose": "Ícone de atualizar enquanto busca, com os números mantidos na tela."
+      },
+      {
+        "name": "grafico",
+        "value": "none",
+        "purpose": "Gráfico sem animação de entrada (animation: false)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "computador",
+        "value": "840px",
+        "purpose": "Abaixo: celular (navegação inferior, listas de toque, diálogos cheios). LARGURA_COMPUTADOR em core/tela.ts + max-width: 839px no CSS."
+      },
+      {
+        "name": "painel-largo",
+        "value": "1000px",
+        "purpose": "Gráfico e ranking lado a lado no Painel."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Preço de cartaz",
+      "kind": "custom",
+      "refersTo": "preco-g",
+      "description": "Assinatura: R$ pequeno, reais em Anton, centavos elevados; tamanhos P, M e G.",
+      "html": "<span class=\"ds-preco\" role=\"text\" aria-label=\"R$ 119,11\"><span class=\"ds-rs\" aria-hidden=\"true\">R$</span><span aria-hidden=\"true\">119</span><span class=\"ds-cent\" aria-hidden=\"true\">,11</span></span>",
+      "css": ":host{--sc-vinho:#70020f;--sc-rosa:#fedee1;--sc-rosa-claro:#fff1f2;--sc-fio:#ead9da;--sc-texto-2:#5b4446;--sc-cartaz:'Anton','Arial Narrow',sans-serif;font-family:Roboto,system-ui,sans-serif}.ds-preco{display:inline-flex;align-items:flex-start;font-family:var(--sc-cartaz);font-weight:400;line-height:1;color:var(--sc-vinho);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:5rem}.ds-rs{font-size:max(.5em,.75rem);margin:.1em .12em 0 0;letter-spacing:.02em}.ds-cent{font-size:.55em;margin-top:.06em;letter-spacing:.01em}"
+    },
+    {
+      "name": "Cartaz do dia",
+      "kind": "card",
+      "refersTo": "cartaz",
+      "description": "Superfície rosa com o faturamento de hoje em preço G.",
+      "html": "<article class=\"ds-cartaz\"><h2>Faturamento de hoje</h2><div class=\"ds-valor\"><span class=\"ds-p\"><span class=\"ds-rs\">R$</span>119<span class=\"ds-cent\">,11</span></span></div><p>3 vendas pagas</p></article>",
+      "css": ":host{--sc-vinho:#70020f;--sc-rosa:#fedee1;--sc-rosa-claro:#fff1f2;--sc-fio:#ead9da;--sc-texto-2:#5b4446;--sc-cartaz:'Anton','Arial Narrow',sans-serif;font-family:Roboto,system-ui,sans-serif}.ds-cartaz{padding:20px 24px;border-radius:20px;background:var(--sc-rosa);color:var(--sc-vinho);max-width:420px}.ds-cartaz h2{margin:0;font-size:1rem;font-weight:600}.ds-valor{display:flex;align-items:center;height:5.5rem;margin:8px 0 4px}.ds-p{display:inline-flex;align-items:flex-start;font-family:var(--sc-cartaz);font-size:4.5rem;line-height:1}.ds-rs{font-size:.5em;margin:.1em .12em 0 0}.ds-cent{font-size:.55em;margin-top:.06em}.ds-cartaz p{margin:0;color:#6d2a31}"
+    },
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "botao-principal",
+      "description": "Botão preenchido vinho do Material (computador).",
+      "html": "<button class=\"ds-btn\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M11 13H5v-2h6V5h2v6h6v2h-6v6h-2z\"/></svg>Novo produto</button>",
+      "css": ":host{--sc-vinho:#70020f;--sc-rosa:#fedee1;--sc-rosa-claro:#fff1f2;--sc-fio:#ead9da;--sc-texto-2:#5b4446;--sc-cartaz:'Anton','Arial Narrow',sans-serif;font-family:Roboto,system-ui,sans-serif}.ds-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 24px 0 16px;border:0;border-radius:999px;background:var(--sc-vinho);color:#fff;font:500 .875rem/1 Roboto,system-ui,sans-serif;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn:hover{background:#7a0b15}.ds-btn:focus-visible{outline:2px solid var(--sc-vinho);outline-offset:2px}"
+    },
+    {
+      "name": "Selos de situação",
+      "kind": "chip",
+      "refersTo": "selo",
+      "description": "Pílulas de status: neutro, ok, aviso, erro; ponto para online/offline.",
+      "html": "<span class=\"ds-selo ds-ok\"><span class=\"ds-ponto\"></span>Online</span> <span class=\"ds-selo ds-ok\">Pago</span> <span class=\"ds-selo ds-aviso\">Aguardando</span> <span class=\"ds-selo ds-erro\">Sem estoque</span> <span class=\"ds-selo\">Cancelado</span>",
+      "css": ".ds-selo{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font:600 .75rem/1rem Roboto,system-ui,sans-serif;white-space:nowrap;background:#efe8e8;color:#5d5556}.ds-ok{background:#dcf3e3;color:#1d6b3a}.ds-aviso{background:#ffefc7;color:#6e4a00}.ds-erro{background:#ffe1de;color:#a8131a}.ds-ponto{width:8px;height:8px;border-radius:50%;background:currentColor}"
+    },
+    {
+      "name": "Navegação inferior",
+      "kind": "nav",
+      "refersTo": "nav-inferior",
+      "description": "Celular: cinco destinos, ativo em pílula rosa.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-aba ds-ativo\" href=\"#\"><span class=\"ds-ic\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 21v-2h18v2zm1-3v-7h3v7zm5 0V6h3v12zm5 0V9h3v9z\"/></svg></span><span class=\"ds-r\">Painel</span></a><a class=\"ds-aba\" href=\"#\"><span class=\"ds-ic\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M7 22a2 2 0 1 1 0-4 2 2 0 0 1 0 4m10 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4M5.2 4H21l-3.5 8H8.1L7 14h12v2H4l2.6-4.6L3 2H1V0h3z\"/></svg></span><span class=\"ds-r\">Carrinhos</span></a></nav>",
+      "css": ":host{--sc-vinho:#70020f;--sc-rosa:#fedee1;--sc-rosa-claro:#fff1f2;--sc-fio:#ead9da;--sc-texto-2:#5b4446;--sc-cartaz:'Anton','Arial Narrow',sans-serif;font-family:Roboto,system-ui,sans-serif}.ds-nav{display:grid;grid-template-columns:repeat(2,1fr);height:64px;background:#fff;border-top:1px solid var(--sc-fio);max-width:390px}.ds-aba{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--sc-texto-2);text-decoration:none}.ds-ic{display:grid;place-items:center;width:56px;height:30px;border-radius:15px;transition:background-color 150ms ease-out}.ds-aba:hover .ds-ic{background:var(--sc-rosa-claro)}.ds-aba:focus-visible{outline:2px solid var(--sc-vinho);outline-offset:-2px}.ds-r{font:500 .75rem/1rem Roboto,system-ui,sans-serif}.ds-ativo{color:var(--sc-vinho)}.ds-ativo .ds-ic{background:var(--sc-rosa)}.ds-ativo .ds-r{font-weight:700}"
+    },
+    {
+      "name": "Faixa do topo",
+      "kind": "nav",
+      "refersTo": "faixa-topo",
+      "description": "Faixa vinho de 56 px com o logotipo Smart Cart admin.",
+      "html": "<header class=\"ds-topo\"><span class=\"ds-marca\">Smart Cart</span><span class=\"ds-admin\">admin</span></header>",
+      "css": ":host{--sc-vinho:#70020f;--sc-rosa:#fedee1;--sc-rosa-claro:#fff1f2;--sc-fio:#ead9da;--sc-texto-2:#5b4446;--sc-cartaz:'Anton','Arial Narrow',sans-serif;font-family:Roboto,system-ui,sans-serif}.ds-topo{display:flex;align-items:center;gap:10px;height:56px;padding:0 8px 0 20px;background:var(--sc-vinho);color:var(--sc-rosa)}.ds-marca{font-family:var(--sc-cartaz);font-size:1.625rem;line-height:1;letter-spacing:.01em}.ds-admin{font:500 .875rem/1 Roboto,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f4b9bf}"
+    },
+    {
+      "name": "Linha de lista (celular)",
+      "kind": "custom",
+      "refersTo": "item-lista",
+      "description": "Linha de toque de 72 px dentro da caixa: título, SKU em mono, selo, preço P.",
+      "html": "<div class=\"ds-caixa\"><button class=\"ds-item\"><span class=\"ds-txt\"><span class=\"ds-tit\">Arroz Branco 5kg</span><span class=\"ds-lin\"><span class=\"ds-mono\">ARZ-5KG</span><span class=\"ds-selo\">12</span></span></span><span class=\"ds-pr\"><small>R$</small>24<small>,90</small></span></button></div>",
+      "css": ":host{--sc-vinho:#70020f;--sc-rosa:#fedee1;--sc-rosa-claro:#fff1f2;--sc-fio:#ead9da;--sc-texto-2:#5b4446;--sc-cartaz:'Anton','Arial Narrow',sans-serif;font-family:Roboto,system-ui,sans-serif}.ds-caixa{border:1px solid var(--sc-fio);border-radius:16px;background:#fff;overflow:hidden;max-width:390px}.ds-item{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 16px;border:0;background:none;font:inherit;text-align:left;cursor:pointer}.ds-item:hover,.ds-item:active{background:var(--sc-rosa-claro)}.ds-item:focus-visible{outline:2px solid var(--sc-vinho);outline-offset:-2px}.ds-txt{flex:1;display:flex;flex-direction:column;gap:2px}.ds-tit{font:500 1rem/1.5rem Roboto,system-ui,sans-serif}.ds-lin{display:flex;gap:8px;align-items:center;color:var(--sc-texto-2);font-size:.875rem}.ds-mono{font-family:'Roboto Mono',ui-monospace,monospace;font-size:.8125rem;letter-spacing:.02em}.ds-selo{height:24px;padding:0 10px;border-radius:999px;background:#dcf3e3;color:#1d6b3a;font:600 .75rem/24px Roboto,sans-serif}.ds-pr{display:inline-flex;align-items:flex-start;font-family:var(--sc-cartaz);font-size:1.5rem;line-height:1;color:var(--sc-vinho)}.ds-pr small{font-size:.55em;margin-top:.06em}"
+    },
+    {
+      "name": "Campo de busca",
+      "kind": "input",
+      "refersTo": "",
+      "description": "Campo contornado do Material com lupa; cursor e foco vinho.",
+      "html": "<label class=\"ds-busca\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M9.5 16q-2.7 0-4.6-1.9T3 9.5t1.9-4.6T9.5 3t4.6 1.9T16 9.5q0 1.1-.3 2.1t-1 1.8l5.6 5.6-1.4 1.4-5.6-5.6q-.8.6-1.8 1t-2 .3m0-2q1.9 0 3.2-1.3T14 9.5t-1.3-3.2T9.5 5 6.3 6.3 5 9.5t1.3 3.2T9.5 14\"/></svg><input type=\"search\" placeholder=\"Buscar por nome ou SKU\"></label>",
+      "css": ":host{--sc-vinho:#70020f;--sc-rosa:#fedee1;--sc-rosa-claro:#fff1f2;--sc-fio:#ead9da;--sc-texto-2:#5b4446;--sc-cartaz:'Anton','Arial Narrow',sans-serif;font-family:Roboto,system-ui,sans-serif}.ds-busca{display:flex;align-items:center;gap:8px;height:56px;max-width:420px;padding:0 16px;border:1px solid #857374;border-radius:4px;background:#fff;color:var(--sc-texto-2)}.ds-busca:hover{border-color:#201a1b}.ds-busca:focus-within{border:2px solid var(--sc-vinho);padding:0 15px}.ds-busca input{flex:1;border:0;outline:0;font:400 1rem/1.5rem Roboto,system-ui,sans-serif;caret-color:var(--sc-vinho);background:none}"
+    },
+    {
+      "name": "Esqueleto",
+      "kind": "custom",
+      "refersTo": "esqueleto",
+      "description": "Bloco de carregamento no tamanho exato do conteúdo final; para com reduced-motion.",
+      "html": "<div class=\"ds-esq\" style=\"width:55%;height:16px\"></div><div class=\"ds-esq\" style=\"width:35%;height:12px;margin-top:8px\"></div>",
+      "css": ".ds-esq{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,#efe8e8 0%,#f7f1f1 50%,#efe8e8 100%);background-size:200% 100%;animation:ds-brilho 1.4s ease-in-out infinite}@keyframes ds-brilho{from{background-position:100% 0}to{background-position:-100% 0}}@media (prefers-reduced-motion:reduce){.ds-esq{animation:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "O Cartaz de Gôndola",
+    "overview": "O admin do SmartCart fala a língua da sinalização de preço do supermercado: números de dinheiro enormes em Anton, \"R$\" pequeno, centavos elevados, vinho sobre rosa. A identidade vem do site do grupo (vinho, rosa-claro, Anton nos títulos, Roboto no texto) e foi aplicada por cima do Angular Material 3, que fornece a estrutura (campos, tabelas, diálogos, chips, botões) com os papéis de cor forçados para o vinho e o rosa exatos.\n\nA densidade é de app de celular, não de painel corporativo: uma faixa vinho no topo, título de página em Anton vinho, conteúdo em caixas brancas com fio fino, e o que importa (o faturamento de hoje, o preço de cada produto, o valor de cada venda) em letra de cartaz, legível por quem está do outro lado da mesa. Tudo é plano: profundidade vem de fio de 1 px e de superfícies rosa, nunca de sombra.\n\nA segunda metade do sistema é invisível: nada pula. Esqueletos no tamanho exato do conteúdo, alturas reservadas, fontes do próprio app com Anton em `font-display: block`, o layout certo já na primeira pintura e rolagem no documento. Essa estabilidade é regra de design, não detalhe técnico.\n\nRejeitado de forma explícita na direção: o painel genérico de cartões iguais com número médio e o verde padrão do Material como cor da marca.",
+    "keyCharacteristics": [
+      "Vinho `#70020f` e rosa `#fedee1` exatos do site do grupo, sem variação de matiz.",
+      "Preço de cartaz (componente `app-preco`) como assinatura, reaproveitado no Painel, em Produtos, em Vendas e no detalhe da venda.",
+      "Anton só para marca, títulos e números; Roboto para todo o resto; Roboto Mono para EPC, SKU e firmware.",
+      "Plano, com fios finos `#ead9da` e cantos de 12 a 20 px.",
+      "Celular primeiro: navegação inferior, listas de toque, diálogos em tela cheia; computador a partir de 840 px.",
+      "Nada pula: esqueletos, alturas reservadas, fontes que esperam, primeira pintura no layout certo."
+    ],
+    "rules": [
+      {
+        "name": "A Regra do Vinho Exato",
+        "body": "O vinho e o rosa são os do site do grupo, exatos; os papéis do Material são sobrescritos para eles. Nenhuma tela introduz outro matiz de marca.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra da Situação Fora da Marca",
+        "body": "Verde, âmbar e vermelho existem só nos selos e nas mensagens de situação, sempre em par texto escuro sobre fundo claro. O vinho nunca significa \"erro\" e o verde nunca é cor de marca.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Rosa que Aponta",
+        "body": "O rosa cheio marca o que está selecionado ou é o destaque da tela (aba ativa, cartaz do dia, etiqueta esperando cadastro, total da venda). Não é fundo de seção genérica.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Preço de Cartaz",
+        "body": "Todo valor em dinheiro de destaque passa pelo componente de preço: \"R$\" a 0.5em (no mínimo 0.75rem), reais inteiros em Anton com separador de milhar, centavos a 0.55em elevados, algarismos tabulares, e para leitor de tela o texto normal (\"R$ 119,11\"). Dinheiro em linha de texto (subtotais, legenda do ranking) usa Roboto com `tabular-nums`.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra da Voz Única do Anton",
+        "body": "Anton só em peso 400 e só para marca, títulos de página e de diálogo, preços e números grandes. Nunca em rótulos, botões, campos ou texto corrido.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra dos Algarismos Alinhados",
+        "body": "Todo número em coluna ou em comparação usa `font-variant-numeric: tabular-nums`, alinhado à direita nas tabelas.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra do Nada Pula",
+        "body": "A tela não muda de lugar quando os dados chegam:\n1. **Esqueletos no tamanho exato:** enquanto carrega, cada número, linha e valor ocupa o espaço final com um esqueleto do mesmo tamanho (valor do cartaz 12rem x 4rem, valores da faixa 6rem x 1.75rem, linhas de lista com título e linha secundária, dez linhas no ranking, cartões de carrinho). Esqueletos no cartaz usam rosa (`#f6c7cc` a `#fbd6da`) em vez de cinza.\n2. **Alturas reservadas:** subtítulo de página com `min-height: 1.25rem`, valor do cartaz com altura fixa (5.5rem; 4.75rem no celular), valores da faixa com 2.25rem, rótulos da faixa com `min-height: 2.5em` (cabem duas linhas), gráfico com altura fixa (260 px; 220 px no celular) e mensagem de vazio sobreposta a ele, linha de lista com no mínimo 72 px.\n3. **Fontes que não trocam de largura:** Anton, Roboto e Roboto Mono servidas pelo app; Anton com `font-display: block` (títulos e preços esperam a fonte), Roboto e Mono com `swap`; Anton e Roboto pré-carregadas no `index.html`. Ícones com `display=block` para o nome do ícone nunca aparecer como texto.\n4. **Primeira pintura no layout certo:** o serviço `Tela` lê `matchMedia('(max-width: 839px)')` na criação e expõe `celular` como signal; nenhum componente decide o layout depois de pintar.\n5. **Rolagem no documento:** quem rola é a página, não uma caixa interna; o topo e o menu lateral são `sticky`, a navegação inferior é `fixed`. A barra do navegador do celular se recolhe normalmente.\n6. **Atualizar mantém os números:** depois do primeiro carregamento, o botão de atualizar gira o ícone e mantém os valores na tela em vez de voltar ao esqueleto.\n7. **Gráfico sem animação de entrada** (`animation: false`).",
+        "section": "layout"
+      },
+      {
+        "name": "A Regra do Anel de Estado",
+        "body": "O único \"contorno forte\" é estado, não enfeite: o cartão de carrinho online troca o fio por um anel interno de 2 px vinho (`inset 0 0 0 2px`); offline volta ao fio. O foco de teclado é um contorno de 2 px vinho afastado 2 px (dentro da linha, -2 px, em linhas de tabela).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** mostrar todo valor em dinheiro de destaque com o componente de preço de cartaz, em vinho.",
+      "**Do** usar os tokens `--sc-*` e `--mat-sys-*` de `material-theme.scss` para cor e tipo; cor nova entra como token antes de ser usada.",
+      "**Do** reservar o espaço de tudo que chega com os dados: esqueleto no tamanho final, `min-height` ou altura fixa.",
+      "**Do** decidir celular ou computador pelo signal `Tela.celular()` e pelo breakpoint de 840 px, nunca por medição depois de pintar.",
+      "**Do** abrir diálogos de edição com `opcoesDialogo` para ganhar tela cheia no celular.",
+      "**Do** separar superfícies com fio de 1 px `#ead9da` e cantos de 12 a 20 px.",
+      "**Do** acrescentar ícone novo à lista `icon_names` do `index.html`, em ordem alfabética.",
+      "**Do** respeitar `prefers-reduced-motion`: o brilho do esqueleto para."
+    ],
+    "donts": [
+      "**Don't** usar sombra decorativa em caixas, cartões ou blocos; a profundidade vem de fio e superfície.",
+      "**Don't** usar Anton em peso diferente de 400, em rótulos, botões ou texto corrido.",
+      "**Don't** usar o verde, o âmbar ou o vermelho de situação fora dos selos e mensagens de situação, nem o vinho como cor de erro.",
+      "**Don't** fazer uma caixa interna rolar no lugar da página.",
+      "**Don't** carregar fontes de texto de terceiros nem trocar o `font-display: block` do Anton.",
+      "**Don't** montar o Painel como grade de cartões iguais com número médio; o número principal é cartaz, a semana é faixa.",
+      "**Don't** colocar rótulo em maiúsculas espaçadas acima de títulos; o \"admin\" maiúsculo existe só no logotipo da faixa."
+    ]
+  }
+}

@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { mensagemDeErro } from '../../core/erros';
 import { haQuantoTempo } from '../../core/formato';
 import { carrinhoOnline } from '../../core/regras';
@@ -34,19 +34,18 @@ function iconeBateria(b: number | null): string {
 /** Carrinhos cadastrados: online (contato há menos de 10 min), bateria e versão do firmware. */
 @Component({
   selector: 'app-carrinhos',
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pagina">
       <div class="pagina-topo">
         <h1>Carrinhos</h1>
-        <button matButton (click)="carregar()" [disabled]="carregando()">
-          <mat-icon>refresh</mat-icon> Atualizar
+        <button matIconButton (click)="carregar()" matTooltip="Atualizar" aria-label="Atualizar os carrinhos">
+          <mat-icon>refresh</mat-icon>
         </button>
       </div>
       <p class="pagina-sub">
-        Cada carrinho ligado manda notícias a cada 5 min. Sem contato há 10 min ou mais = offline.
-        Esta página se atualiza sozinha a cada minuto.
+        Ligado, o carrinho dá sinal a cada 5 min; 10 min sem sinal = offline. Atualiza sozinho a cada minuto.
       </p>
 
       @if (erro()) {
@@ -55,11 +54,17 @@ function iconeBateria(b: number | null): string {
           <button matButton (click)="carregar()">Tentar de novo</button>
         </div>
       }
-      @if (carregando() && cartoes().length === 0) {
-        <mat-progress-bar mode="indeterminate" />
-      }
-
       <div class="grade">
+        @if (carregando() && cartoes().length === 0 && !erro()) {
+          @for (i of [1, 2]; track i) {
+            <article class="cartao" aria-hidden="true">
+              <span class="esqueleto" style="width: 50%; height: 20px; margin-bottom: 20px"></span>
+              <span class="esqueleto" style="width: 80%; margin-bottom: 12px"></span>
+              <span class="esqueleto" style="width: 60%; margin-bottom: 12px"></span>
+              <span class="esqueleto" style="width: 40%"></span>
+            </article>
+          }
+        }
         @for (c of cartoes(); track c.id) {
           <article class="cartao" [class.off]="!c.online">
             <header>
@@ -100,10 +105,14 @@ function iconeBateria(b: number | null): string {
       gap: 16px;
     }
     .cartao {
-      padding: 16px 20px;
-      border-radius: 16px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      padding: 16px 20px 18px;
+      border-radius: 20px;
+      border: 1px solid var(--sc-fio);
       background: var(--mat-sys-surface);
+    }
+    .cartao:not(.off) {
+      border-color: transparent;
+      box-shadow: inset 0 0 0 2px var(--sc-vinho);
     }
     header {
       display: flex;
@@ -112,13 +121,18 @@ function iconeBateria(b: number | null): string {
       margin-bottom: 12px;
     }
     .icone {
-      color: var(--mat-sys-primary);
+      color: var(--sc-vinho);
+      font-variation-settings: 'FILL' 1;
     }
     .off .icone {
-      color: var(--mat-sys-outline);
+      color: var(--sc-texto-2);
+      font-variation-settings: 'FILL' 0;
     }
     h2 {
-      font: var(--mat-sys-title-medium);
+      font-family: var(--sc-cartaz);
+      font-size: 1.5rem;
+      font-weight: 400;
+      color: var(--sc-vinho);
       margin: 0;
       flex: 1;
     }
@@ -135,7 +149,7 @@ function iconeBateria(b: number | null): string {
       margin: 0;
     }
     dt {
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--sc-texto-2);
     }
     dd {
       margin: 0;
@@ -151,7 +165,7 @@ function iconeBateria(b: number | null): string {
       height: 20px;
     }
     .critica {
-      color: var(--mat-sys-error);
+      color: var(--sc-erro);
       font-weight: 500;
     }
   `,
