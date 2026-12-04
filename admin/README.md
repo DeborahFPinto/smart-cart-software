@@ -38,21 +38,25 @@ Regras:
   `python tools/aplicar_migrations.py --testar` antes de usar "Escolher produto" nas tags lidas.
 - O gráfico do Painel usa ng2-charts/Chart.js registrando só as peças de barras, e só na página do Painel.
 
-## Publicar na Vercel
-**No ar:** https://smartcart-admin-sooty.vercel.app (projeto `smartcart-admin` na Vercel, conta do Felipe; publicado em
-03/12/2026 a partir da branch `fase-11-pwa-painel`).
+## Publicar (VPS do Felipe)
+**No ar:** https://smartcart.169.58.102.121.nip.io (Nginx na VPS do Felipe, HTTPS do Let's Encrypt).
+O `nip.io` é um DNS curinga que aponta para o IP da VPS: dá HTTPS sem comprar domínio. O PWA só instala com HTTPS.
 
-Publicar pelo terminal (não depende do GitHub):
+Publicar uma versão nova (precisa de acesso SSH por chave à VPS):
 ```bash
-cd admin
-npx vercel login            # 1ª vez nesta máquina
-npx vercel link --project smartcart-admin   # 1ª vez: cria a pasta .vercel/ (fora do git)
-npx vercel deploy --prod    # build na Vercel com o vercel.json (saída dist/admin/browser)
+VPS=root@169.58.102.121 bash tools/publicar_admin_vps.sh   # build local + rsync para /var/www/smartcart-admin
 ```
-O `.vercelignore` impede de mandar `node_modules`, `dist` e `.angular`.
+Não reinicia nada: o Nginx serve os arquivos novos na hora e o PWA aberto nos celulares se atualiza sozinho.
 
-Deploy automático a cada push na `main`: `npx vercel git connect` (ou *Settings → Git* no painel do projeto).
-Precisa que a dona do repositório (`DeborahFPinto`) autorize o app da Vercel no GitHub; até lá, publique pelo terminal.
+O site do Nginx está em `admin/deploy/nginx-smartcart.conf` (rotas da SPA → `index.html`, cache, gzip, cabeçalhos).
+Na VPS ele é `/etc/nginx/sites-available/smartcart`, já com as linhas do certificado que o certbot acrescenta;
+o certificado renova sozinho (`certbot.timer`). Para mudar a configuração: edite os dois, rode `nginx -t` e só então
+`systemctl reload nginx` (a VPS tem outros sites no mesmo Nginx).
 
-Não há variáveis de ambiente para cadastrar: a URL e a chave pública estão no `environment.ts`.
+Não há variáveis de ambiente: a URL do Supabase e a chave pública estão no `environment.ts`.
 No celular, abra a URL e use *Instalar app* / *Adicionar à tela inicial*.
+
+### Alternativa: Vercel
+O `vercel.json` continua no projeto. Cópia de teste em https://smartcart-admin-sooty.vercel.app (projeto
+`smartcart-admin`, conta do Felipe): `cd admin && npx vercel deploy --prod`. Deploy automático por push exige que a dona
+do repositório autorize a Vercel no GitHub.
