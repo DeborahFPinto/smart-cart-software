@@ -21,6 +21,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { mensagemDeErro } from '../../core/erros';
 import { normalizarBusca, reais } from '../../core/formato';
+import { ESTOQUE_BAIXO, nivelEstoque } from '../../core/regras';
 import { Produto } from '../../core/tipos';
 import { ProdutoDialogo } from './produto-dialogo';
 import { ProdutosService } from './produtos.service';
@@ -59,6 +60,9 @@ import { ProdutosService } from './produtos.service';
       </div>
       <p class="pagina-sub">
         {{ total() }} produtos
+        @if (estoqueBaixo() > 0) {
+          · <span class="alerta">{{ estoqueBaixo() }} com estoque baixo (≤ {{ limiteEstoque }})</span>
+        }
         @if (versao() !== null) {
           · catálogo na versão {{ versao() }} (os carrinhos atualizam em até 5 min)
         }
@@ -95,7 +99,19 @@ import { ProdutosService } from './produtos.service';
           </ng-container>
           <ng-container matColumnDef="estoque">
             <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Estoque</th>
-            <td mat-cell *matCellDef="let p" class="num">{{ p.estoque }}</td>
+            <td mat-cell *matCellDef="let p" class="num">
+              @switch (nivelEstoque(p.estoque)) {
+                @case ('negativo') {
+                  <span class="selo erro" matTooltip="Estoque negativo: confira a contagem">{{ p.estoque }}</span>
+                }
+                @case ('baixo') {
+                  <span class="selo aviso" matTooltip="Estoque baixo">{{ p.estoque }}</span>
+                }
+                @default {
+                  {{ p.estoque }}
+                }
+              }
+            </td>
           </ng-container>
           <ng-container matColumnDef="acoes">
             <th mat-header-cell *matHeaderCellDef></th>
@@ -138,6 +154,10 @@ import { ProdutosService } from './produtos.service';
       text-decoration: line-through;
       margin-right: 8px;
     }
+    .alerta {
+      color: #6b4b00;
+      font-weight: 500;
+    }
     .acoes {
       width: 56px;
       text-align: right;
@@ -150,6 +170,9 @@ export class Produtos implements OnInit {
   private readonly aviso = inject(MatSnackBar);
 
   protected readonly reais = reais;
+  protected readonly nivelEstoque = nivelEstoque;
+  protected readonly limiteEstoque = ESTOQUE_BAIXO;
+  protected readonly estoqueBaixo = signal(0);
   protected readonly colunas = ['nome', 'sku', 'preco', 'estoque', 'acoes'];
   protected readonly tabela = new MatTableDataSource<Produto>([]);
   protected readonly carregando = signal(true);
@@ -187,6 +210,7 @@ export class Produtos implements OnInit {
       ]);
       this.tabela.data = produtos;
       this.total.set(produtos.length);
+      this.estoqueBaixo.set(produtos.filter((p) => nivelEstoque(p.estoque) !== 'ok').length);
       this.versao.set(versao);
     } catch (e) {
       this.erro.set(mensagemDeErro(e));
