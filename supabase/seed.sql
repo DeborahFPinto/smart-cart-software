@@ -1,6 +1,6 @@
 -- SmartCart: dados de teste. Produtos fictícios + as 11 tags reais que temos (produtos.json).
 -- Alguns produtos têm 2 tags, para testar o agrupamento por quantidade no carrinho.
--- Pode rodar mais de uma vez: não duplica nada.
+-- Pode rodar mais de uma vez: não duplica nada. Preço mínimo: 500 (R$ 5,00; regra do banco).
 -- Aplicar no projeto remoto: npx supabase db push --include-seed
 
 insert into public.produtos (sku, nome, preco, estoque) values
@@ -8,9 +8,9 @@ insert into public.produtos (sku, nome, preco, estoque) values
   ('CAFE-500',     'Café Torrado 500g',     1890, 25),
   ('ARROZ-5KG',    'Arroz Branco 5kg',      2790, 15),
   ('FEIJAO-1KG',   'Feijão Carioca 1kg',     849, 30),
-  ('MACARRAO-500', 'Macarrão Espaguete 500g', 479, 35),
+  ('MACARRAO-500', 'Macarrão Espaguete 500g', 500, 35),
   ('CHOCO-90',     'Chocolate ao Leite 90g',  699, 50),
-  ('AGUA-500',     'Água Mineral 500ml',      250, 60)
+  ('AGUA-500',     'Água Mineral 500ml',      500, 60)
 on conflict (sku) do nothing;
 
 insert into public.tags (epc, produto_id)

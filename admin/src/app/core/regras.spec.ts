@@ -24,15 +24,12 @@ describe('estoque', () => {
 });
 
 describe('preço mínimo (R$ 5,00, mínimo do PIX no Asaas)', () => {
-  it('recusa produto à venda abaixo de R$ 5,00', () => {
-    expect(precoAbaixoDoMinimo(499, true)).toBe(true);
-    expect(precoAbaixoDoMinimo(0, true)).toBe(true);
+  it('recusa produto abaixo de R$ 5,00 (à venda ou não: o banco também recusa)', () => {
+    expect(precoAbaixoDoMinimo(499)).toBe(true);
+    expect(precoAbaixoDoMinimo(0)).toBe(true);
   });
   it('aceita R$ 5,00 em diante', () => {
-    expect(precoAbaixoDoMinimo(500, true)).toBe(false);
-    expect(precoAbaixoDoMinimo(2790, true)).toBe(false);
-  });
-  it('não vale para produto fora de venda', () => {
-    expect(precoAbaixoDoMinimo(100, false)).toBe(false);
+    expect(precoAbaixoDoMinimo(500)).toBe(false);
+    expect(precoAbaixoDoMinimo(2790)).toBe(false);
   });
 });

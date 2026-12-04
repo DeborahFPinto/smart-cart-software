@@ -58,7 +58,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pagar", action="store_true", help="faz um pagamento PIX de verdade")
     ap.add_argument("--produto", default="AGUA-500", help="SKU do produto usado nos testes")
-    ap.add_argument("--qtd", type=int, default=2, help="quantidade no teste pago (2 x R$ 2,50 = R$ 5,00)")
+    ap.add_argument("--qtd", type=int, default=1, help="quantidade no teste pago (1 x R$ 5,00)")
     ap.add_argument("--env", default=os.path.join(RAIZ, "..", ".env"))
     args = ap.parse_args()
 
@@ -112,6 +112,7 @@ def main():
 
     if not args.pagar:
         # o Asaas recusa PIX abaixo de R$ 5,00: a função responde 409 antes de criar a venda
+        # (desde a migration preco_minimo o banco não aceita produto abaixo disso; fica para um produto antigo)
         if prod["preco"] < 500:
             sessao_min = str(uuid.uuid4())
             s, b = pedir("POST", f"{api}/cobranca", {"sessao": sessao_min, "itens": [{"produto": prod["id"], "qtd": 1}]}, tok)

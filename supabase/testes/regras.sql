@@ -60,8 +60,19 @@ begin
   exception when check_violation then null;
   end;
   begin
-    insert into public.produtos (sku, nome, preco) values ('X', repeat('a', 31), 100);
+    insert into public.produtos (sku, nome, preco) values ('X', repeat('a', 31), 500);
     raise exception 'FALHOU: aceitou nome com 31 caracteres';
+  exception when check_violation then null;
+  end;
+  -- preço mínimo R$ 5,00 (o Asaas recusa PIX abaixo disso)
+  begin
+    insert into public.produtos (sku, nome, preco) values ('X', 'Barato', 499);
+    raise exception 'FALHOU: aceitou produto abaixo de R$ 5,00';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.produtos set preco = 499 where id = p_id;
+    raise exception 'FALHOU: aceitou baixar o preço para menos de R$ 5,00';
   exception when check_violation then null;
   end;
 

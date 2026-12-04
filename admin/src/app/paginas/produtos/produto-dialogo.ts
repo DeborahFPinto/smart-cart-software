@@ -160,10 +160,8 @@ export class ProdutoDialogo {
       this.erro.set('Nome e SKU não podem ficar em branco.');
       return;
     }
-    if (precoAbaixoDoMinimo(dados.preco, dados.ativo)) {
-      this.erro.set(
-        `À venda, o preço mínimo é ${reais(PRECO_MINIMO)} (o PIX do Asaas não aceita menos). Aumente o preço ou desligue "À venda".`,
-      );
+    if (precoAbaixoDoMinimo(dados.preco)) {
+      this.erro.set(`O preço mínimo é ${reais(PRECO_MINIMO)} (o PIX do Asaas não aceita menos).`);
       return;
     }
     this.salvando.set(true);
