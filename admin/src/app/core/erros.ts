@@ -23,6 +23,9 @@ export function mensagemDeErro(e: unknown): string {
       if (/nome/i.test(msg)) return 'O nome precisa ter de 1 a 30 caracteres.';
       if (/epc/i.test(msg)) return 'O EPC precisa ter 24 caracteres hexadecimais.';
       return 'Algum valor está fora do permitido.';
+    case 'PGRST202': // função não existe no banco
+    case '42883':
+      return 'O banco ainda não tem esta função: aplique as migrations (tools/aplicar_migrations.py).';
     case '42501': // insufficient_privilege (RLS)
     case 'PGRST301': // JWT expirado
     case 'PGRST303':
