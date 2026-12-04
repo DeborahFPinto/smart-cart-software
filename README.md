@@ -8,7 +8,10 @@ Sem Wi-Fi, sem banco de dados.
 
 | Arquivo | Para quê |
 |---|---|
-| `firmware/smartcart/smartcart.ino` | Sketch de teste (abrir na Arduino IDE) |
+| `firmware/smartcart/smartcart.ino` | Sketch (abrir na Arduino IDE): só `setup()`/`loop()`; inclui os módulos abaixo |
+| `firmware/smartcart/config.h` | Configuração (`#define`): pinos, potência, tempos, logs |
+| `firmware/smartcart/estado.h`, `log.h`, `app.h`, `rfid.h` | Estado global; saída (tela, `#...`, `LOG`); telas e eventos do carrinho; protocolo/inventário do módulo |
+| `firmware/smartcart/comandos_usb.h`, `diagnostico.h` | Comandos de texto (só bancada/UART2); motivo do reset e sonda do toque |
 | `firmware/smartcart/lcd_ui.h` | Tela (LovyanGFX): configuração do display ST7796 + layout |
 | `firmware/smartcart/yrm100_proto.h` | Protocolo do YRM100 (C++ puro, reaproveitável no firmware final) |
 | `tools/capturar_tags.py` | Lê as tags pela USB e monta `produtos.json` (EPC, nome, preço) |
@@ -38,7 +41,7 @@ Pelo que consegui apurar, nada que danifique o hardware, mas há restrições pr
 3. A cada reset o ESP escreve o texto de boot (115200 baud) no GPIO1 → chega ao RXD do módulo. É ASCII (os frames do módulo começam em 0xBB), então ele ignora. Na Arduino IDE deixe *Tools → Core Debug Level = None* (padrão) para o core não escrever logs na UART0.
 4. Se o PC estiver enviando dados à porta serial (monitor aberto escrevendo) enquanto o módulo responde, as linhas colidem. Feche o Serial Monitor.
 
-**Alternativa que mantém o USB livre (recomendada enquanto estiverem depurando):** tire só **5 V (VIN) e GND** do P1 e leve os dados para o conector P3: TXD do módulo → **GPIO35**, RXD do módulo ← **GPIO22**. Basta trocar no topo do `.ino`: `RFID_RX_PIN 35` e `RFID_TX_PIN 22`. O sketch muda sozinho para a UART2 e libera o Serial Monitor com todos os comandos. (A ordem dos pinos do P3 varia entre as fontes que consultei — GND/35/22/21; confira a serigrafia.)
+**Esta é a ligação definitiva do projeto** (o diagrama eletrônico não muda). Para depurar sem o Serial Monitor, o firmware manda linhas `#LOG,<MODULO>,<texto>` (função `LOG(...)` em `log.h`, ligada por módulo em `config.h`) junto com os eventos `#ADD`/`#AUTO`...; veja no PC com `python tools/monitor_carrinho.py --porta COM16` (`--log REDE` filtra um módulo). *Só para bancada*, o firmware ainda aceita o módulo na UART2 (conector P3: TXD → GPIO35, RXD ← GPIO22, trocando `RFID_RX_PIN`/`RFID_TX_PIN` em `config.h`), o que libera o Serial Monitor e os comandos de texto; o simulador testa os dois modos.
 
 ### Alcance e potência (medido em 13/11/2026)
 Com o firmware de diagnóstico (`RFID_EXPERIMENTO` no topo do `.ino` + `python tools/experimento_alcance.py --porta COM16 --reset`), 3 tags paradas a ~15, 35 e 70 cm, módulo alimentado pela USB do notebook:

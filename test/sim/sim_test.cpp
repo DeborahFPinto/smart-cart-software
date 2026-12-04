@@ -136,6 +136,8 @@ int main(int argc, char** argv) {
         expectTrue("eco #ADD da tag 2", ch.find(fmt("#ADD,E20000000000000000000002,%d,1\n", R(-75))) != std::string::npos);
         expectTrue("eco #AUTO da tag 1", ch.find("#AUTO,E20000000000000000000001,7000,0\n") != std::string::npos);
         expectTrue("eco #CFG", ch.find(fmt("#CFG,1,%d\n", CART_AUSENCIA_MS)) != std::string::npos);
+        expectTrue("log de depuração #LOG,RFID", ch.find(fmt("#LOG,RFID,configurado: baud 115200, regiao 2, potencia %d dBm\n",
+                                                             RFID_POWER_DBM)) != std::string::npos);
         expectTrue("módulo simulado não viu nenhum frame inválido por causa do eco",
                    sim.rxParser.badChecksum == 0 && sim.rxParser.badFraming == 0);
       }

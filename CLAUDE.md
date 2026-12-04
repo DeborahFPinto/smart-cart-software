@@ -25,7 +25,8 @@ Responder e comentar código em **português**; identificadores do firmware tamb
   115200 baud, potência de 15 a 26 dBm (unidade 0,01 dBm: 26 dBm = `0A 28`).
 - **Ligação: UART0, definitiva** (o diagrama eletrônico não muda; decisão do Gabriel em 03/12/2026; não propor UART2) (conector P1: GPIO3 = RX ← TXD do módulo; GPIO1 = TX → RXD do módulo), alimentação VIN 5 V.
   Neste modo **o USB e o módulo dividem a mesma UART**:
-  - nunca use `Serial.print` no firmware; use `say()` (tela) ou `echo()` (linhas `#...` em ASCII, sem 0xBB e sem bytes ≥ 0x7E);
+  - nunca use `Serial.print` no firmware; use `say()` (tela), `echo()` (linhas `#...` em ASCII, sem 0xBB e sem bytes ≥ 0x7E)
+    ou, para depurar, `LOG(MODULO, ...)` → `#LOG,MODULO,texto` (chave `LOG_<MODULO>` em `config.h`; ver com `tools/monitor_carrinho.py`);
   - o PC enxerga o que o ESP **manda** ao módulo (comandos `BB 00 …` e linhas `#...`), mas não as respostas do módulo.
 - Tags: Impinj H9, EPC de 96 bits (`E2004717…`). Lista em `produtos.json`.
 
@@ -47,7 +48,13 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 ## Estrutura
 | Caminho | Papel |
 |---|---|
-| `firmware/smartcart/smartcart.ino` | Sketch principal: detecção do baud, configuração do módulo, polling, eventos, laço |
+| `firmware/smartcart/smartcart.ino` | Só `setup()`/`loop()`; inclui os módulos **nesta ordem** (um arquivo só na compilação): `config.h` → `lcd_ui.h` → `ui_carrinho.h` → `estado.h` → `log.h` → `app.h` → `rfid.h` → `comandos_usb.h` → `diagnostico.h` |
+| `firmware/smartcart/config.h` | Todos os `#define` de configuração (dentro de `#ifndef`; o simulador sobrescreve com `-D`) |
+| `firmware/smartcart/estado.h` | Variáveis globais: estado do módulo, estatísticas, tabela de tags do diagnóstico, `cart` |
+| `firmware/smartcart/log.h` | `say`/`usb`/`echo`/`LOG` e LED |
+| `firmware/smartcart/app.h` | Produtos (`produtos.h`), montagem de `CartView`/diagnóstico, `uiTick`, eventos do carrinho, toque |
+| `firmware/smartcart/rfid.h` | Envio/recepção, comandos do módulo, detecção do baud, inventário, presença das tags |
+| `firmware/smartcart/comandos_usb.h`, `diagnostico.h` | Comandos de texto (só modo bancada/UART2); motivo do reset e sonda do touch |
 | `firmware/smartcart/yrm100_proto.h` | Protocolo YRM100 (C++ puro, testado no PC) |
 | `firmware/smartcart/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa por produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
 | `firmware/smartcart/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, obrigado); só redesenha o que mudou |
@@ -88,8 +95,9 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
 - `carrinho.h` e `yrm100_proto.h` não podem depender do Arduino (são compilados no PC).
 - Arduino IDE gera protótipos automáticos: tipos usados em assinaturas precisam ser declarados **antes da 1ª função** do `.ino`.
 - As fontes da tela (FreeSans e Font2/Font4) só têm ASCII: textos de tela **sem acento** (o log passa por `foldAscii`).
-- Os `#define` de configuração ficam no topo do `.ino` dentro de `#ifndef` (o simulador sobrescreve com `-D`).
-  Cuidado com nomes: um `#define` no `.ino` substitui também `carrinho::NOME` (por isso existe `DIAG_MAX_TAGS`).
+- Os `#define` de configuração ficam em `config.h` dentro de `#ifndef` (o simulador sobrescreve com `-D`).
+  Função nova num `.h` do firmware só pode usar o que vem antes na ordem de inclusão (ou declarar o protótipo antes).
+  Cuidado com nomes: um `#define` em `config.h` substitui também `carrinho::NOME` (por isso existe `DIAG_MAX_TAGS`).
 - Ao mudar o comportamento, atualizar o cenário correspondente em `test/sim/sim_test.cpp` e o `README.md`.
 
 ## Gravação (Arduino IDE, placa "ESP32 Dev Module", porta COM16)
