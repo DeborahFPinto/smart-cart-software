@@ -17,6 +17,11 @@ export const routes: Routes = [
     canActivateChild: [authGuard],
     children: [
       {
+        path: 'painel',
+        title: 'Painel · SmartCart Admin',
+        loadComponent: () => import('./paginas/painel/painel').then((m) => m.Painel),
+      },
+      {
         path: 'produtos',
         title: 'Produtos · SmartCart Admin',
         loadComponent: () => import('./paginas/produtos/produtos').then((m) => m.Produtos),
@@ -36,7 +41,7 @@ export const routes: Routes = [
         title: 'Carrinhos · SmartCart Admin',
         loadComponent: () => import('./paginas/carrinhos/carrinhos').then((m) => m.Carrinhos),
       },
-      { path: '', pathMatch: 'full', redirectTo: 'produtos' },
+      { path: '', pathMatch: 'full', redirectTo: 'painel' },
     ],
   },
   { path: '**', redirectTo: '' },
