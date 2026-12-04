@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -13,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { mensagemDeErro } from '../../core/erros';
 import { campoParaCentavos, centavosParaCampo } from '../../core/formato';
+import { Preco } from '../../core/preco';
 import { Produto } from '../../core/tipos';
 import { ProdutosService } from './produtos.service';
 
@@ -30,23 +32,24 @@ function precoValido(c: AbstractControl<string>): ValidationErrors | null {
     MatInputModule,
     MatSlideToggleModule,
     MatButtonModule,
+    Preco,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>{{ produto ? 'Editar produto' : 'Novo produto' }}</h2>
     <form [formGroup]="form" (ngSubmit)="salvar()">
       <mat-dialog-content class="form-coluna">
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Nome</mat-label>
-          <input matInput formControlName="nome" maxlength="30" cdkFocusInitial />
-          <mat-hint>Aparece na tela do carrinho (sem acento lá).</mat-hint>
+          <input matInput formControlName="nome" maxlength="30" />
+          <mat-hint>Como aparece na tela do carrinho</mat-hint>
           <mat-hint align="end">{{ form.controls.nome.value.length }}/30</mat-hint>
           @if (form.controls.nome.hasError('required')) {
             <mat-error>Digite o nome.</mat-error>
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>SKU (código interno)</mat-label>
           <input matInput formControlName="sku" placeholder="LEITE-1L" class="mono" />
           @if (form.controls.sku.hasError('required')) {
@@ -55,7 +58,7 @@ function precoValido(c: AbstractControl<string>): ValidationErrors | null {
         </mat-form-field>
 
         <div class="form-linha">
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Preço</mat-label>
             <span matTextPrefix>R$&nbsp;</span>
             <input matInput formControlName="preco" inputmode="decimal" placeholder="0,00" />
@@ -63,7 +66,7 @@ function precoValido(c: AbstractControl<string>): ValidationErrors | null {
               <mat-error>Ex.: 5,49</mat-error>
             }
           </mat-form-field>
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Estoque</mat-label>
             <input matInput type="number" formControlName="estoque" step="1" />
             @if (form.controls.estoque.invalid) {
@@ -72,12 +75,19 @@ function precoValido(c: AbstractControl<string>): ValidationErrors | null {
           </mat-form-field>
         </div>
 
+        <div class="previa" aria-hidden="true">
+          <span class="previa-nome">{{ form.controls.nome.value || 'Nome do produto' }}</span>
+          @if (precoCentavos() !== null) {
+            <app-preco [centavos]="precoCentavos()!" tamanho="m" />
+          }
+        </div>
+
         <mat-slide-toggle formControlName="ativo">
-          Ativo (à venda; inativo some do catálogo dos carrinhos)
+          À venda (desligado, some do catálogo dos carrinhos)
         </mat-slide-toggle>
 
         @if (erro()) {
-          <p class="erro" role="alert">{{ erro() }}</p>
+          <p class="dialogo-erro" role="alert">{{ erro() }}</p>
         }
       </mat-dialog-content>
       <mat-dialog-actions align="end">
@@ -90,11 +100,26 @@ function precoValido(c: AbstractControl<string>): ValidationErrors | null {
   `,
   styles: `
     mat-slide-toggle {
-      margin: 4px 0 8px;
+      margin: 4px 0;
     }
-    .erro {
-      margin: 8px 0 0;
-      color: var(--mat-sys-error);
+    /* Prévia de como o preço aparece, no estilo de cartaz */
+    .previa {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 64px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--sc-rosa);
+      color: var(--sc-vinho);
+    }
+    .previa-nome {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: var(--mat-sys-title-medium);
     }
   `,
 })
@@ -110,6 +135,10 @@ export class ProdutoDialogo {
     estoque: [this.produto?.estoque ?? 0, [Validators.required, Validators.pattern(/^-?\d+$/)]],
     ativo: [this.produto?.ativo ?? true],
   });
+  private readonly precoDigitado = toSignal(this.form.controls.preco.valueChanges, {
+    initialValue: this.form.controls.preco.value,
+  });
+  protected readonly precoCentavos = computed(() => campoParaCentavos(this.precoDigitado()));
   protected readonly salvando = signal(false);
   protected readonly erro = signal('');
 

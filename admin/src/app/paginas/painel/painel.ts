@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import {
   BarController,
@@ -14,17 +14,20 @@ import {
 import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import { mensagemDeErro } from '../../core/erros';
 import { diaCurto, diaSaoPaulo, reais } from '../../core/formato';
+import { Preco } from '../../core/preco';
 import { ProdutoVendido, resumir, serieDiaria, VendasDoDia } from './painel.logica';
 import { PainelService } from './painel.service';
 
-const VERDE = '#006e1c';
-const VERDE_CLARO = 'rgba(0, 110, 28, 0.35)';
+const VINHO = '#70020f';
+const VINHO_CLARO = '#c98a92'; // dias anteriores: mesmo tom, mais claro (contraste ≥ 3:1 com o branco nas bordas)
+const FIO = '#ead9da';
+const TEXTO_2 = '#5b4446';
 
-/** Painel de métricas: só vendas pagas, datas no fuso de São Paulo. Tela inicial depois do login. */
+/** Painel de métricas (tela inicial): só vendas pagas, dias no fuso de São Paulo. */
 @Component({
   selector: 'app-painel',
-  imports: [BaseChartDirective, MatButtonModule, MatIconModule, MatProgressBarModule, RouterLink],
-  // Só as peças do Chart.js usadas aqui (barras), e só nesta página (o resto do app não carrega o Chart.js).
+  imports: [BaseChartDirective, MatButtonModule, MatIconModule, MatTooltipModule, RouterLink, Preco],
+  // Só as peças do Chart.js usadas aqui (barras), e só nesta página.
   providers: [
     provideCharts({ registerables: [BarController, BarElement, CategoryScale, LinearScale, Tooltip] }),
   ],
@@ -33,11 +36,18 @@ const VERDE_CLARO = 'rgba(0, 110, 28, 0.35)';
     <section class="pagina">
       <div class="pagina-topo">
         <h1>Painel</h1>
-        <button matButton (click)="carregar()" [disabled]="carregando()">
-          <mat-icon>refresh</mat-icon> Atualizar
+        <button
+          matIconButton
+          (click)="carregar()"
+          [disabled]="carregando()"
+          matTooltip="Atualizar"
+          aria-label="Atualizar o painel"
+          [class.girando]="carregando() && carregou()"
+        >
+          <mat-icon>refresh</mat-icon>
         </button>
       </div>
-      <p class="pagina-sub">Só vendas pagas · dias no horário de Brasília · hoje é {{ hojeTexto() }}</p>
+      <p class="pagina-sub">Só vendas pagas · horário de Brasília · hoje, {{ hojeTexto() }}</p>
 
       @if (erro()) {
         <div class="falha" role="alert">
@@ -45,56 +55,103 @@ const VERDE_CLARO = 'rgba(0, 110, 28, 0.35)';
           <button matButton (click)="carregar()">Tentar de novo</button>
         </div>
       }
-      @if (carregando()) {
-        <mat-progress-bar mode="indeterminate" class="barra" />
-      }
 
-      <div class="cartoes">
-        <article class="cartao destaque">
-          <h2>Faturamento hoje</h2>
-          <p class="valor">{{ reais(resumo().hojeFaturamento) }}</p>
-          <p class="sutil">{{ vendasTexto(resumo().hojeVendas) }}</p>
+      <div class="topo-painel">
+        <article class="cartaz" aria-labelledby="cartaz-titulo">
+          <h2 id="cartaz-titulo">Faturamento de hoje</h2>
+          <div class="cartaz-valor">
+            @if (carregou()) {
+              <app-preco [centavos]="resumo().hojeFaturamento" tamanho="g" />
+            } @else {
+              <span class="esqueleto valor-g"></span>
+            }
+          </div>
+          <p class="cartaz-rodape">
+            @if (carregou()) {
+              {{ vendasTexto(resumo().hojeVendas) }}
+            } @else {
+              <span class="esqueleto" style="width: 9rem"></span>
+            }
+          </p>
         </article>
-        <article class="cartao">
-          <h2>Últimos 7 dias</h2>
-          <p class="valor">{{ reais(resumo().semanaFaturamento) }}</p>
-          <p class="sutil">faturamento, hoje incluído</p>
-        </article>
-        <article class="cartao">
-          <h2>Vendas em 7 dias</h2>
-          <p class="valor">{{ resumo().semanaVendas }}</p>
-          <p class="sutil">compras pagas</p>
-        </article>
-        <article class="cartao">
-          <h2>Ticket médio</h2>
-          <p class="valor">{{ resumo().semanaVendas ? reais(resumo().semanaTicket) : '—' }}</p>
-          <p class="sutil">por compra, últimos 7 dias</p>
-        </article>
+
+        <dl class="faixa" aria-label="Últimos 7 dias, hoje incluído">
+          <div class="faixa-item">
+            <dt>Últimos 7 dias</dt>
+            <dd>
+              @if (carregou()) {
+                <app-preco [centavos]="resumo().semanaFaturamento" tamanho="m" />
+              } @else {
+                <span class="esqueleto valor-m"></span>
+              }
+            </dd>
+          </div>
+          <div class="faixa-item">
+            <dt>Vendas em 7 dias</dt>
+            <dd>
+              @if (carregou()) {
+                <span class="numero">{{ resumo().semanaVendas }}</span>
+              } @else {
+                <span class="esqueleto valor-m" style="width: 2.5rem"></span>
+              }
+            </dd>
+          </div>
+          <div class="faixa-item">
+            <dt>Ticket médio</dt>
+            <dd>
+              @if (!carregou()) {
+                <span class="esqueleto valor-m"></span>
+              } @else if (resumo().semanaVendas) {
+                <app-preco [centavos]="resumo().semanaTicket" tamanho="m" />
+              } @else {
+                <span class="numero">—</span>
+              }
+            </dd>
+          </div>
+        </dl>
       </div>
 
       <div class="blocos">
-        <article class="bloco grafico">
-          <h2>Faturamento por dia · últimos 14 dias</h2>
+        <article class="bloco">
+          <h2>Faturamento por dia</h2>
+          <p class="sutil">Últimos 14 dias · hoje em destaque</p>
           <div class="tela-grafico">
             <canvas
               baseChart
               type="bar"
               [data]="dadosGrafico()"
               [options]="opcoesGrafico"
-              aria-label="Gráfico de barras do faturamento por dia nos últimos 14 dias"
               role="img"
+              [attr.aria-label]="descricaoGrafico()"
             ></canvas>
+            @if (carregou() && semVendas14()) {
+              <p class="grafico-vazio">Nenhuma venda paga nos últimos 14 dias.</p>
+            }
           </div>
-          @if (!carregando() && semVendas14()) {
-            <p class="sutil vazio">Nenhuma venda paga nos últimos 14 dias.</p>
-          }
         </article>
 
         <article class="bloco">
-          <h2>Mais vendidos</h2>
-          @if (maisVendidos().length === 0) {
-            <p class="sutil vazio">
-              {{ carregando() ? 'Carregando…' : 'Nenhuma venda paga ainda.' }}
+          <div class="bloco-topo">
+            <h2>Mais vendidos</h2>
+            <a matButton routerLink="/vendas">Ver vendas</a>
+          </div>
+          @if (!carregou()) {
+            <ol class="ranking" aria-hidden="true">
+              @for (i of [1, 2, 3, 4, 5]; track i) {
+                <li>
+                  <span class="pos">{{ i }}</span>
+                  <div class="info">
+                    <span class="esqueleto" style="width: 70%"></span>
+                    <span class="trilho"></span>
+                    <span class="esqueleto" style="width: 30%; height: 10px"></span>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else if (maisVendidos().length === 0) {
+            <p class="vazio">
+              <strong>Nenhuma venda paga ainda</strong>
+              Quando o carrinho vender, os produtos aparecem aqui.
             </p>
           } @else {
             <ol class="ranking">
@@ -104,89 +161,164 @@ const VERDE_CLARO = 'rgba(0, 110, 28, 0.35)';
                   <div class="info">
                     <div class="linha">
                       <span class="nome">{{ p.nome }}</span>
-                      <span class="num">{{ p.unidades }} un.</span>
+                      <span class="unidades">{{ p.unidades }} un.</span>
                     </div>
-                    <div class="trilho">
-                      <div class="preenchido" [style.width.%]="(p.unidades / maxUnidades()) * 100"></div>
-                    </div>
+                    <span class="trilho" aria-hidden="true">
+                      <span class="preenchido" [style.width.%]="(p.unidades / maxUnidades()) * 100"></span>
+                    </span>
                     <span class="sutil">{{ reais(p.faturamento) }}</span>
                   </div>
                 </li>
               }
             </ol>
           }
-          <a matButton routerLink="/vendas" class="ver-vendas">Ver todas as vendas</a>
         </article>
       </div>
     </section>
   `,
   styles: `
-    .barra {
-      margin-bottom: 12px;
+    .girando mat-icon {
+      animation: girar 0.9s linear infinite;
     }
-    .cartoes {
+    @keyframes girar {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Cartaz do dia + faixa da semana */
+    .topo-painel {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
       gap: 16px;
       margin-bottom: 16px;
     }
-    .cartao,
-    .bloco {
-      padding: 16px 20px;
-      border-radius: 16px;
-      border: 1px solid var(--mat-sys-outline-variant);
+    .cartaz {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-radius: 20px;
+      background: var(--sc-rosa);
+      color: var(--sc-vinho);
+    }
+    .cartaz h2 {
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+      font-weight: 600;
+    }
+    .cartaz-valor {
+      display: flex;
+      align-items: center;
+      height: 5.5rem; /* altura fixa: o valor entra sem empurrar nada */
+      margin: 8px 0 4px;
+    }
+    .cartaz-rodape {
+      margin: 0;
+      min-height: 1.25rem;
+      font: var(--mat-sys-body-large);
+      color: #6d2a31;
+    }
+    .valor-g {
+      width: 12rem;
+      height: 4rem;
+      border-radius: 12px;
+      background-color: #f6c7cc;
+    }
+    .cartaz .esqueleto {
+      background: linear-gradient(90deg, #f6c7cc 0%, #fbd6da 50%, #f6c7cc 100%);
+      background-size: 200% 100%;
+    }
+
+    .faixa {
+      display: grid;
+      grid-template-columns: 1fr;
+      margin: 0;
+      border-radius: 20px;
+      border: 1px solid var(--sc-fio);
       background: var(--mat-sys-surface);
     }
-    .cartao.destaque {
-      background: var(--mat-sys-primary-container);
-      border-color: transparent;
-      color: var(--mat-sys-on-primary-container);
+    .faixa-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
     }
-    .cartao.destaque .sutil {
-      color: inherit;
-      opacity: 0.8;
+    .faixa-item + .faixa-item {
+      border-top: 1px solid var(--sc-fio);
     }
-    h2 {
-      font: var(--mat-sys-title-small);
-      margin: 0 0 8px;
-      color: var(--mat-sys-on-surface-variant);
+    dt {
+      font: var(--mat-sys-body-large);
+      color: var(--sc-texto-2);
     }
-    .destaque h2 {
-      color: inherit;
-    }
-    .valor {
-      font: var(--mat-sys-headline-medium);
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
+    dd {
+      display: flex;
+      align-items: center;
+      height: 2.25rem;
       margin: 0;
     }
-    .cartao .sutil {
-      margin: 4px 0 0;
+    .numero {
+      font-family: var(--sc-cartaz);
+      font-size: 2rem;
+      line-height: 1;
+      color: var(--sc-vinho);
+      font-variant-numeric: tabular-nums;
     }
+    .valor-m {
+      width: 6rem;
+      height: 1.75rem;
+      border-radius: 8px;
+    }
+
+    /* Gráfico + ranking */
     .blocos {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+      grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
       gap: 16px;
     }
-    @media (max-width: 899px) {
-      .blocos {
-        grid-template-columns: minmax(0, 1fr);
-      }
+    .bloco {
+      padding: 20px 20px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--sc-fio);
+      background: var(--mat-sys-surface);
+    }
+    .bloco h2 {
+      margin: 0;
+      font: var(--mat-sys-title-large);
+      font-weight: 600;
+      color: var(--mat-sys-on-surface);
+    }
+    .bloco > .sutil {
+      margin: 2px 0 0;
+    }
+    .bloco-topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: -6px -8px 4px 0;
     }
     .tela-grafico {
       position: relative;
-      height: 280px;
+      height: 260px;
+      margin-top: 12px;
     }
-    .vazio {
-      margin: 8px 0 0;
+    .grafico-vazio {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      color: var(--sc-texto-2);
     }
+
     .ranking {
       list-style: none;
-      margin: 0;
+      margin: 8px 0 0;
       padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
     .ranking li {
       display: flex;
@@ -194,39 +326,97 @@ const VERDE_CLARO = 'rgba(0, 110, 28, 0.35)';
       align-items: flex-start;
     }
     .pos {
-      width: 24px;
       flex: none;
-      text-align: right;
-      font-weight: 700;
-      color: var(--mat-sys-on-surface-variant);
+      width: 1.5rem;
+      font-family: var(--sc-cartaz);
+      font-size: 1.375rem;
+      line-height: 1.1;
+      text-align: center;
+      color: var(--sc-vinho);
     }
     .info {
       flex: 1;
       min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     .linha {
       display: flex;
       justify-content: space-between;
       gap: 8px;
+      font: var(--mat-sys-body-large);
     }
     .nome {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .unidades {
+      flex: none;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
     .trilho {
+      display: block;
       height: 6px;
-      margin: 4px 0 2px;
       border-radius: 3px;
-      background: var(--mat-sys-surface-container-high);
+      background: var(--sc-rosa);
+      overflow: hidden;
     }
     .preenchido {
+      display: block;
       height: 100%;
       border-radius: 3px;
-      background: var(--mat-sys-primary);
+      background: var(--sc-vinho);
     }
-    .ver-vendas {
-      margin-top: 12px;
+
+    @media (max-width: 999px) {
+      .blocos {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 839px) {
+      .topo-painel {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .cartaz {
+        padding: 16px 20px;
+      }
+      .cartaz-valor {
+        height: 4.75rem;
+      }
+      /* No celular a semana vira uma faixa de 3 colunas separadas por fios */
+      .faixa {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .faixa-item {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 12px 12px 14px;
+      }
+      .faixa-item + .faixa-item {
+        border-top: 0;
+        border-left: 1px solid var(--sc-fio);
+      }
+      dt {
+        font: var(--mat-sys-body-small);
+        line-height: 1.25;
+        min-height: 2.5em;
+      }
+      .numero,
+      .faixa app-preco {
+        font-size: 1.625rem;
+      }
+      .bloco {
+        padding: 16px 16px 12px;
+      }
+      .tela-grafico {
+        height: 220px;
+      }
     }
   `,
 })
@@ -240,6 +430,8 @@ export class Painel implements OnInit {
   private readonly porDia = signal<VendasDoDia[]>([]);
   protected readonly maisVendidos = signal<ProdutoVendido[]>([]);
   protected readonly carregando = signal(true);
+  /** Já carregou pelo menos uma vez: daí em diante "Atualizar" mantém os números na tela enquanto busca. */
+  protected readonly carregou = signal(false);
   protected readonly erro = signal('');
 
   protected readonly resumo = computed(() => resumir(this.porDia(), this.hoje()));
@@ -248,6 +440,10 @@ export class Painel implements OnInit {
   protected readonly maxUnidades = computed(() =>
     Math.max(1, ...this.maisVendidos().map((p) => p.unidades)),
   );
+  protected readonly descricaoGrafico = computed(() => {
+    const total = this.serie().reduce((s, d) => s + Number(d.faturamento), 0);
+    return `Gráfico de barras do faturamento por dia nos últimos 14 dias; total de ${reais(total)}.`;
+  });
 
   protected readonly dadosGrafico = computed<ChartConfiguration<'bar'>['data']>(() => {
     const serie = this.serie();
@@ -258,11 +454,11 @@ export class Painel implements OnInit {
         {
           label: 'Faturamento',
           data: serie.map((d) => Number(d.faturamento) / 100),
-          // hoje em verde cheio; os outros dias mais claros
-          backgroundColor: serie.map((d) => (d.dia === hoje ? VERDE : VERDE_CLARO)),
-          hoverBackgroundColor: VERDE,
-          borderRadius: 4,
-          maxBarThickness: 36,
+          backgroundColor: serie.map((d) => (d.dia === hoje ? VINHO : VINHO_CLARO)),
+          hoverBackgroundColor: VINHO,
+          borderRadius: 6,
+          borderSkipped: 'start',
+          maxBarThickness: 32,
         },
       ],
     };
@@ -272,15 +468,33 @@ export class Painel implements OnInit {
     responsive: true,
     maintainAspectRatio: false,
     animation: false,
+    layout: { padding: { top: 4 } },
     scales: {
-      x: { grid: { display: false } },
+      x: {
+        grid: { display: false },
+        border: { color: FIO },
+        ticks: { color: TEXTO_2, font: { family: 'Roboto', size: 11 }, maxRotation: 0, autoSkipPadding: 6 },
+      },
       y: {
         beginAtZero: true,
-        ticks: { callback: (v) => reais(Math.round(Number(v) * 100)), maxTicksLimit: 6 },
+        grid: { color: FIO },
+        border: { display: false },
+        ticks: {
+          color: TEXTO_2,
+          font: { family: 'Roboto', size: 11 },
+          maxTicksLimit: 5,
+          callback: (v) => 'R$ ' + Math.round(Number(v)),
+        },
       },
     },
     plugins: {
       tooltip: {
+        backgroundColor: '#2b0a0d',
+        titleFont: { family: 'Roboto', weight: 600 },
+        bodyFont: { family: 'Roboto' },
+        padding: 10,
+        cornerRadius: 8,
+        displayColors: false,
         callbacks: {
           label: (ctx) => {
             const d = this.serie()[ctx.dataIndex];
@@ -297,7 +511,7 @@ export class Painel implements OnInit {
   }
 
   protected vendasTexto(n: number): string {
-    return n === 0 ? 'nenhuma venda paga ainda' : n === 1 ? '1 venda paga' : `${n} vendas pagas`;
+    return n === 0 ? 'Nenhuma venda paga ainda hoje' : n === 1 ? '1 venda paga' : `${n} vendas pagas`;
   }
 
   protected async carregar(): Promise<void> {
@@ -311,6 +525,7 @@ export class Painel implements OnInit {
       ]);
       this.porDia.set(porDia);
       this.maisVendidos.set(maisVendidos);
+      this.carregou.set(true);
     } catch (e) {
       this.erro.set(mensagemDeErro(e));
     } finally {
