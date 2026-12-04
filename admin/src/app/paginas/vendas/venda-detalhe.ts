@@ -2,27 +2,59 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { mensagemDeErro } from '../../core/erros';
 import { reais } from '../../core/formato';
+import { Preco } from '../../core/preco';
 import { STATUS_VENDA } from '../../core/regras';
 import { Venda, VendaItem } from '../../core/tipos';
 import { VendasService } from './vendas.service';
 
-/** Detalhe de uma venda: itens, quantidades e preços da época. */
+/** Detalhe de uma venda, como um cupom: itens, quantidades, preços da época e o total. */
 @Component({
   selector: 'app-venda-detalhe',
-  imports: [DatePipe, MatDialogModule, MatButtonModule, MatProgressBarModule],
+  imports: [DatePipe, MatDialogModule, MatButtonModule, Preco],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>
-      Venda de {{ venda.criado_em | date: "dd/MM/yyyy 'às' HH:mm" }}
-      <span class="selo" [class]="status.classe">{{ status.rotulo }}</span>
-    </h2>
+    <h2 mat-dialog-title>Venda de {{ venda.criado_em | date: "dd/MM 'às' HH:mm" }}</h2>
     <mat-dialog-content>
+      <div class="cabecalho">
+        <span class="selo" [class]="status.classe">{{ status.rotulo }}</span>
+        <span class="sutil">{{ venda.carrinho_id }}</span>
+      </div>
+
+      <ul class="itens" aria-label="Itens da venda">
+        @if (carregando()) {
+          @for (i of [1, 2, 3]; track i) {
+            <li class="linha">
+              <span class="texto">
+                <span class="esqueleto" style="width: 60%; height: 16px"></span>
+                <span class="esqueleto" style="width: 35%; height: 12px"></span>
+              </span>
+            </li>
+          }
+        } @else if (erro()) {
+          <li class="falha">{{ erro() }}</li>
+        } @else {
+          @for (i of itens(); track i.produto_id) {
+            <li class="linha">
+              <span class="texto">
+                <span class="nome">{{ i.produtos?.nome ?? 'Produto #' + i.produto_id }}</span>
+                <span class="sutil">{{ i.qtd }} × {{ reais(i.preco_unit) }}</span>
+              </span>
+              <span class="subtotal">{{ reais(i.qtd * i.preco_unit) }}</span>
+            </li>
+          } @empty {
+            <li class="vazio">Venda sem itens.</li>
+          }
+        }
+      </ul>
+
+      <div class="total">
+        <span>Total</span>
+        <app-preco [centavos]="venda.total" tamanho="m" />
+      </div>
+
       <dl class="info">
-        <dt>Carrinho</dt>
-        <dd>{{ venda.carrinho_id }}</dd>
         @if (venda.pago_em) {
           <dt>Pago em</dt>
           <dd>{{ venda.pago_em | date: 'dd/MM/yyyy HH:mm:ss' }}</dd>
@@ -34,89 +66,80 @@ import { VendasService } from './vendas.service';
         <dt>Código</dt>
         <dd class="mono">{{ venda.id }}</dd>
       </dl>
-
-      @if (carregando()) {
-        <mat-progress-bar mode="indeterminate" />
-      } @else if (erro()) {
-        <p class="falha">{{ erro() }}</p>
-      } @else {
-        <table class="itens">
-          <thead>
-            <tr>
-              <th>Produto</th>
-              <th class="num">Qtd</th>
-              <th class="num">Preço</th>
-              <th class="num">Subtotal</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (i of itens(); track i.produto_id) {
-              <tr>
-                <td>
-                  {{ i.produtos?.nome ?? 'Produto #' + i.produto_id }}
-                  <span class="sutil mono">{{ i.produtos?.sku }}</span>
-                </td>
-                <td class="num">{{ i.qtd }}</td>
-                <td class="num">{{ reais(i.preco_unit) }}</td>
-                <td class="num">{{ reais(i.qtd * i.preco_unit) }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4" class="sutil">Venda sem itens.</td>
-              </tr>
-            }
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colspan="3">Total</td>
-              <td class="num">{{ reais(venda.total) }}</td>
-            </tr>
-          </tfoot>
-        </table>
-      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton mat-dialog-close>Fechar</button>
+      <button matButton="tonal" mat-dialog-close>Fechar</button>
     </mat-dialog-actions>
   `,
   styles: `
-    h2 .selo {
-      margin-left: 8px;
-      vertical-align: middle;
+    .cabecalho {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .itens {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px dashed var(--sc-fio);
+    }
+    .linha {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 60px;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--sc-fio);
+    }
+    .texto {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nome {
+      font: var(--mat-sys-body-large);
+      color: var(--mat-sys-on-surface);
+    }
+    .subtotal {
+      flex: none;
+      font: var(--mat-sys-body-large);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--mat-sys-on-surface);
+    }
+    .total {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 12px 0 20px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--sc-rosa);
+      color: var(--sc-vinho);
+      font: var(--mat-sys-title-medium);
+      font-weight: 600;
     }
     .info {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 4px 16px;
-      margin: 0 0 16px;
+      gap: 6px 16px;
+      margin: 0;
+      font: var(--mat-sys-body-medium);
     }
     .info dt {
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--sc-texto-2);
     }
     .info dd {
       margin: 0;
       word-break: break-all;
+      color: var(--mat-sys-on-surface);
     }
-    .itens {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    .itens th,
-    .itens td {
-      padding: 8px 6px;
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-      text-align: left;
-    }
-    .itens th {
-      font: var(--mat-sys-label-medium);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .itens tfoot td {
-      font-weight: 700;
-      border-bottom: none;
-    }
-    .mono.sutil {
-      margin-left: 6px;
+    .vazio {
+      padding: 16px 0;
     }
   `,
 })

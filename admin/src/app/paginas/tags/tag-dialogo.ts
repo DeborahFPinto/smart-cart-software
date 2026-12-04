@@ -54,7 +54,7 @@ const TITULOS = { nova: 'Adicionar tag', trocar: 'Trocar o produto da tag', asso
     <form (ngSubmit)="salvar()">
       <mat-dialog-content class="form-coluna">
         @if (dados.modo === 'nova') {
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>EPC (24 caracteres hexadecimais)</mat-label>
             <input
               matInput
@@ -76,7 +76,7 @@ const TITULOS = { nova: 'Adicionar tag', trocar: 'Trocar o produto da tag', asso
           </p>
         }
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Produto</mat-label>
           <input
             matInput
@@ -107,7 +107,7 @@ const TITULOS = { nova: 'Adicionar tag', trocar: 'Trocar o produto da tag', asso
         </mat-form-field>
 
         @if (erro()) {
-          <p class="erro" role="alert">{{ erro() }}</p>
+          <p class="dialogo-erro" role="alert">{{ erro() }}</p>
         }
       </mat-dialog-content>
       <mat-dialog-actions align="end">

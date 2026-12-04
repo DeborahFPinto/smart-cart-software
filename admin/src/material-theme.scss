@@ -1,25 +1,117 @@
-// Tema do Angular Material (Material 3). O verde é o mesmo da tela do carrinho (rgb 0,122,74).
+// Tema do admin: a identidade do site do grupo (deborahfpinto.github.io/smart-cart).
+// Vinho #70020f, rosa-claro #fedee1, Anton nos títulos e nos preços, Roboto no resto.
+// As paletas (tons 0-100) vêm de _theme-colors.scss, gerado com `ng generate @angular/material:theme-color`
+// a partir do vinho; aqui só forçamos os papéis principais para o vinho e o rosa exatos do site.
 @use '@angular/material' as mat;
+@use './theme-colors' as cores;
+
+// Fontes hospedadas no próprio app (public/fonts, licença OFL): sem depender do Google e sem "pular" quando carregam.
+@font-face {
+  font-family: 'Anton';
+  src: url('/fonts/anton.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block; // títulos e preços esperam a fonte (curto) em vez de trocar de largura na frente do usuário
+}
+@font-face {
+  font-family: 'Roboto';
+  src: url('/fonts/roboto.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Roboto Mono';
+  src: url('/fonts/roboto-mono.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 html {
-  height: 100%;
+  color-scheme: light;
   @include mat.theme(
     (
       color: (
-        primary: mat.$green-palette,
-        tertiary: mat.$cyan-palette,
+        primary: cores.$primary-palette,
+        tertiary: cores.$tertiary-palette,
+        theme-type: light,
       ),
-      typography: Roboto,
+      typography: (
+        plain-family: 'Roboto, system-ui, sans-serif',
+        brand-family: 'Roboto, system-ui, sans-serif',
+      ),
       density: 0,
     )
   );
+
+  // Papéis com as cores exatas do site.
+  @include mat.theme-overrides(
+    (
+      primary: #70020f,
+      on-primary: #ffffff,
+      primary-container: #fedee1,
+      on-primary-container: #5a000b,
+      secondary-container: #fedee1,
+      on-secondary-container: #5a000b,
+      surface: #ffffff,
+      surface-container-lowest: #ffffff,
+      surface-container-low: #fdf7f7,
+      surface-container: #f8f0f0,
+      surface-container-high: #f2e8e8,
+      surface-container-highest: #ece1e1,
+      outline-variant: #e7d6d7,
+      corner-medium: 12px,
+      corner-large: 16px,
+    )
+  );
+
+  // Marca (usada fora do Material: faixa do topo, cartaz de preço, gráfico).
+  --sc-vinho: #70020f;
+  --sc-vinho-escuro: #4f000a;
+  --sc-rosa: #fedee1;
+  --sc-rosa-claro: #fff1f2;
+  --sc-fundo: #fbf6f6;
+  --sc-fio: #ead9da;
+  --sc-texto-2: #5b4446; // texto secundário puxado para o vinho (contraste AA sobre branco e rosa)
+  --sc-cartaz: 'Anton', 'Arial Narrow', sans-serif;
+  --sc-mono: 'Roboto Mono', ui-monospace, monospace;
+  --sc-topo: 56px; // altura da faixa vinho
+  --sc-rodape-nav: 64px; // altura da navegação inferior (celular)
+
+  // Situações de venda e de estoque (fora da paleta da marca para não confundir com o vinho).
+  --sc-ok: #1d6b3a;
+  --sc-ok-fundo: #dcf3e3;
+  --sc-aviso: #6e4a00;
+  --sc-aviso-fundo: #ffefc7;
+  --sc-erro: #a8131a;
+  --sc-erro-fundo: #ffe1de;
+  --sc-neutro: #5d5556;
+  --sc-neutro-fundo: #efe8e8;
 }
 
 body {
-  color-scheme: light;
-  background-color: var(--mat-sys-surface-container-lowest);
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--sc-fundo);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
-  margin: 0;
-  height: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+// Superfícies do navegador também com a cara do app.
+html {
+  scrollbar-color: #c98a92 var(--sc-fundo);
+}
+::selection {
+  background: var(--sc-rosa);
+  color: var(--sc-vinho-escuro);
+}
+:focus-visible {
+  outline: 2px solid var(--sc-vinho);
+  outline-offset: 2px;
+}
+input,
+textarea {
+  caret-color: var(--sc-vinho);
 }
