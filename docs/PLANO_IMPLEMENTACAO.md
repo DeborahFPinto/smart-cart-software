@@ -349,21 +349,21 @@ Branch `fase-07-pagamento-carrinho` · RF06, RF09, RF10 · depende de: 5, 6
 **Objetivo:** trocar o QR de demonstração pelo PIX de verdade, do "Finalizar" até a tela de sucesso.
 
 **Tarefas**
-- [ ] `pagamento.h` (C++ puro): máquina de estados `OCIOSO → CRIANDO → AGUARDANDO → PAGO`, com saídas `CANCELANDO`,
+- [x] `pagamento.h` (C++ puro): máquina de estados `OCIOSO → CRIANDO → AGUARDANDO → PAGO`, com saídas `CANCELANDO`,
       `EXPIRADO` e `ERRO`. Recebe eventos (resposta da rede, toque, mudança no carrinho, tempo) e diz o que fazer;
       testada no PC (`test/pagamento_test.cpp`).
-- [ ] Sessão: UUID v4 com `esp_random()`; o mesmo UUID é reusado nas novas tentativas da mesma finalização, e um novo é
+- [x] Sessão: UUID v4 com `esp_random()`; o mesmo UUID é reusado nas novas tentativas da mesma finalização, e um novo é
       gerado a cada nova finalização.
-- [ ] Telas: "Gerando PIX..." → QR + valor **devolvido pelo servidor** + "Aguardando pagamento..." + **Cancelar** →
+- [x] Telas: "Gerando PIX..." → QR + valor **devolvido pelo servidor** + "Aguardando pagamento..." + **Cancelar** →
       "Pagamento aprovado!" por alguns segundos → carrinho limpo (as tags pagas ficam ignoradas até sumirem, como hoje).
       QR com pelo menos 200 px de lado (a `tft.qrcode()` já aumenta a versão sozinha).
-- [ ] Consulta do status a cada 3 s enquanto `AGUARDANDO`.
-- [ ] Carrinho congelado durante o pagamento: tag entrou ou saiu → `DELETE` da cobrança e volta para a lista com
+- [x] Consulta do status a cada 3 s enquanto `AGUARDANDO`.
+- [x] Carrinho congelado durante o pagamento: tag entrou ou saiu → `DELETE` da cobrança e volta para a lista com
       "Carrinho mudou, finalize de novo".
-- [ ] Erros: sem rede ou `502` → "Sem conexao - tente de novo" (botões "Tentar de novo" e "Voltar"), sem perder o
+- [x] Erros: sem rede ou `502` → "Sem conexao - tente de novo" (botões "Tentar de novo" e "Voltar"), sem perder o
       carrinho; `expirado` → "PIX expirou" e opção de gerar outro; `409` → mostra a mensagem do servidor.
-- [ ] "Simular pagamento" só existe com `MODO_DEMO 1` (padrão `0`).
-- [ ] Cenários novos no simulador para as telas (com as respostas da rede injetadas).
+- [x] "Simular pagamento" só existe com `MODO_DEMO 1` (padrão `0`).
+- [x] Cenários novos no simulador para as telas (com as respostas da rede injetadas).
 
 **Pronto quando** (marco M2)
 - [ ] Finalizar → QR na tela → lido por **2 apps de banco diferentes** → pagar com PIX real → "Pagamento aprovado" no
