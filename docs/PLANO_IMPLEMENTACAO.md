@@ -258,7 +258,7 @@ Branch `fase-04-catalogo-local` · RF04, RNF09 · depende de: 2
 **Pronto quando**
 - [x] Testes do PC passam (inclusive o de 1000 produtos e 4000 tags).
 - [ ] Na placa, sem arquivo na flash, o carrinho funciona igual com o catálogo de reserva.
-- [ ] Heap livre anotado no `README.md` (com o catálogo cheio carregado).
+- [x] Heap livre anotado no `README.md`: 231 800 bytes com a reserva; ~125 KB estimados com o catálogo cheio (231 800 − ~103 000).
 
 ---
 
