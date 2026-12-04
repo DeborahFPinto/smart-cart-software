@@ -80,7 +80,7 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
 - Não existe mais "encostar na antena para remover" (nem botão BOOT). Remoção = automática por ausência ou manual na tela ([-] em qtd 1 → "Sim").
 - Tags do mesmo produto (mesmo `"sku"` em `produtos.json`) agrupam numa linha com quantidade.
 - Remoção automática: **10 s** sem leitura (decisão do Gabriel em 26/11/2026; os testes do simulador fixam 7 s via -D).
-  Até 30/11/2026, esse valor ainda não tinha sido compilado para o ESP32 nem gravado na placa (que está com 7 s).
+  Gravado na placa e conferido em 03/12/2026 (fase 2).
 - Removido à mão / pago mas ainda lido: a tag fica ignorada até sumir por `CART_AUSENCIA_MS` (senão voltaria na hora).
 
 ## Próxima fase (decidida em 26/11/2026; nada implementado ainda)
