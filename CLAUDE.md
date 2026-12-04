@@ -10,8 +10,12 @@ O projeto antigo `igiqjcgsqpogutelbfzo` não é usado. O banco foi criado do zer
 Aplicar migrations: `python tools/aplicar_migrations.py --testar` (via `npx supabase db query --remote`, API de gerenciamento:
 sem Docker e sem senha; a senha do `.env` foi recusada em 03/12). No CLI 3 todo comando de banco precisa de `--remote`;
 escrita em projeto hospedado exige `--yes` (o CLI pede confirmação do usuário em modo agente). Ver `supabase/README.md`.
-API do carrinho (Edge Function `carrinho`, fase 3): `docs/API.md`; testes `npx deno test supabase/functions/testes/`,
-deploy `npx supabase functions deploy carrinho --use-api`, teste de ponta a ponta `python tools/testar_api_carrinho.py`.
+API do carrinho (Edge Functions `carrinho` e `asaas-webhook`, fases 3 e 6): `docs/API.md`; testes `npx deno test supabase/functions/testes/`,
+deploy `npx supabase functions deploy carrinho asaas-webhook --use-api --yes`; de ponta a ponta `python tools/testar_api_carrinho.py`
+e `python tools/testar_pagamento.py` (`--pagar` = PIX real de R$ 5,00, mínimo do Asaas).
+Asaas: conta de **produção compartilhada** com outro sistema (webhook "Mensalidades": não mexer). Secrets das funções e
+webhook "SmartCart" são gravados por `python tools/configurar_asaas.py` a partir do `.env` (que também tem o
+`ASAAS_WEBHOOK_TOKEN` e o Wi-Fi). O CPF do cliente fixo não fica no repositório.
 Plano do que falta (Supabase + Edge Functions + Asaas + PWA em Angular, contrato da API, divisão em 4 pessoas): `docs/PLANO_SOFTWARE.md`.
 Ordem de implementação (fases 0–12, uma branch por fase, "Pronto quando" de cada uma): `docs/PLANO_IMPLEMENTACAO.md`;
 branches e commits: `docs/FLUXO_GIT.md`. Trabalhar sempre na branch da fase, nunca direto na `main`.
@@ -63,9 +67,9 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 | `firmware/smartcart/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
 | `firmware/smartcart/segredos.exemplo.h` | Modelo do `segredos.h` (Wi-Fi, URL da API, token do carrinho); o `segredos.h` real fica fora do git |
 | `supabase/` | Supabase CLI (`config.jsonc`, `migrations/`, `functions/carrinho/` + `functions/testes/`, `seed.sql`). Rodar com `npx supabase ...` (sem Docker) |
-| `admin/` | PWA do admin (Angular 22 + Material + supabase-js), fase 9+: `npx ng serve` / `npx ng test --watch=false` / `npx ng build`; ver `admin/README.md`. Só usa a chave **pública** |
+| `admin/` | PWA do admin (Angular 22 + Material + supabase-js), fase 9+: `npx ng serve` / `npx ng test --watch=false` / `npx ng build`; ver `admin/README.md`. Só usa a chave **pública**. No ar em https://smartcart-admin-sooty.vercel.app (deploy pelo terminal: `cd admin && npx vercel deploy --prod`) |
 | `.github/workflows/` | `testes.yml` roda `test/sim/run_all.sh` (g++ no Ubuntu), os testes Deno das funções e o teste + build do admin a cada push |
-| `tools/*.py` | PC ↔ ESP pela serial: `capturar_tags`, `medir_rssi` (linhas `#R`), `monitor_carrinho`; `analisar_lacunas` (offline: escolhe `CART_AUSENCIA_MS` a partir de um CSV); Supabase: `aplicar_migrations`, `novo_carrinho`, `testar_api_carrinho` |
+| `tools/*.py` | PC ↔ ESP pela serial: `capturar_tags`, `medir_rssi` (linhas `#R`), `monitor_carrinho`; `analisar_lacunas` (offline: escolhe `CART_AUSENCIA_MS` a partir de um CSV); Supabase/Asaas: `aplicar_migrations`, `novo_carrinho`, `testar_api_carrinho`, `configurar_asaas`, `testar_pagamento` |
 | `test/` | Testes do protocolo e do carrinho + simulador que compila o `.ino` real contra shims de Arduino/LovyanGFX |
 | `medicoes/` | CSVs de RSSI de 03/11/2026 (15 e 18 dBm) e logs de alcance/potência de 13/11/2026 |
 | `docs/` | Proposta (`SmartCart.md`), plano (`PLANO_SOFTWARE.md`), fases (`PLANO_IMPLEMENTACAO.md`), git (`FLUXO_GIT.md`), manuais em PDF |

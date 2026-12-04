@@ -84,7 +84,7 @@ o que não pode. O Firestore também não é relacional.
 
 **Asaas:**
 - **Decisão (03/12/2026): usar direto a conta de produção** (o sandbox foi descartado). Consequências: todo teste de
-  pagamento é um PIX real; usem produtos de teste com preço baixo (respeitando o valor mínimo do Asaas) e lembrem que
+  pagamento é um PIX real; usem produtos de teste com preço baixo (o Asaas exige **no mínimo R$ 5,00** por cobrança) e lembrem que
   cada PIX recebido paga tarifa. A chave dá acesso a uma conta real: só nos *secrets*, nunca em chat, git ou terminal compartilhado.
 - Em produção, a tarifa do PIX recebido é cobrada por transação paga. O site anunciava R$ 0,99 nos 3 primeiros meses e
   depois R$ 1,99; confiram na conta antes de usar.
@@ -171,11 +171,11 @@ Exemplos de `curl` e respostas reais: [`docs/API.md`](API.md).
 |---|---|---|
 | `GET /catalogo?versao=N` | Baixar produtos e tags (RF04) | Se `N` é a versão atual: `304`. Senão: `{"versao": 42, "produtos": [{"id": 7, "nome": "Leite 1L", "preco": 549}], "tags": [{"epc": "E2004717...", "produto": 7}]}` (preço em centavos) |
 | `POST /status` | Batimento a cada 5 min: bateria, versão do firmware, tags lidas que não estão cadastradas | `{"bateria": 82, "fw": "1.3.0", "tags_desconhecidas": ["E200..."]}` → `{"ok": true}` |
-| `POST /cobranca` | Criar a cobrança PIX (RF06) | `{"sessao": "uuid", "itens": [{"produto": 7, "qtd": 2}]}` → `{"venda_id": "uuid", "valor": 1098, "pix_payload": "00020126...", "expira_em": "..."}`. A mesma `sessao` devolve a mesma venda (assim, repetir o envio não cria duas cobranças) |
+| `POST /cobranca` | Criar a cobrança PIX (RF06) | `{"sessao": "uuid", "itens": [{"produto": 7, "qtd": 2}]}` → `{"venda_id": "uuid", "valor": 1098, "status": "aguardando", "pix_payload": "00020126...", "expira_em": "..."}`. A mesma `sessao` devolve a mesma venda (assim, repetir o envio não cria duas cobranças). Mínimo R$ 5,00 (regra do Asaas); o QR vale 15 min |
 | `GET /cobranca/{venda_id}` | Saber se já pagou (RF09) | `{"status": "aguardando" \| "pago" \| "cancelado" \| "expirado"}` |
-| `DELETE /cobranca/{venda_id}` | Cliente desistiu ou o carrinho mudou | `{"status": "cancelado"}` |
+| `DELETE /cobranca/{venda_id}` | Cliente desistiu ou o carrinho mudou | `{"status": "cancelado"}`; se já pago: `409` com `{"erro": "venda ja paga", "status": "pago"}` |
 
-Erros: `401` (token inválido), `400` (pedido mal formado), `404` (rota inexistente), `405` (método errado), `409` (item sem preço / produto inativo), `502` (o Asaas falhou).
+Erros: `401` (token inválido), `400` (pedido mal formado), `404` (rota inexistente), `405` (método errado), `409` (produto inativo, abaixo de R$ 5,00, venda já paga), `502` (o Asaas falhou; usar outra sessão).
 O corpo do erro é sempre `{"erro": "mensagem curta sem acento"}`, para o carrinho poder mostrar na tela.
 
 ### 4.2 Banco de dados (PostgreSQL / Supabase)
@@ -236,15 +236,18 @@ create table catalogo (id int primary key default 1 check (id = 1), versao bigin
 
 ### 4.3 Asaas (usado só dentro das Edge Functions)
 - Base do sandbox: `https://api-sandbox.asaas.com/v3` (confirmar na documentação; há páginas com outra URL). Em produção:
-  `https://api.asaas.com/v3`. Cabeçalho: `access_token: <chave>`.
+  `https://api.asaas.com/v3`. Cabeçalhos: `access_token: <chave>` e **`User-Agent`** (obrigatório nas contas novas).
+- **A conta é compartilhada** com outro sistema (webhook "Mensalidades" e cobranças dele): não mexer no que não é nosso.
+- Cobrança mínima: **R$ 5,00** (o Asaas recusa menos; a função responde `409` antes).
 - Uma vez só: criar um cliente fixo "Consumidor SmartCart" (`POST /customers`, com nome e CPF) e guardar o `id` dele num
   *secret* (`ASAAS_CLIENTE_ID`). Assim o cliente da loja não precisa digitar nada.
 - Para cada compra: `POST /payments` com `billingType: "PIX"`, `value`, `dueDate` = hoje e `externalReference` = id da
   venda. Depois, `GET /payments/{id}/pixQrCode`, que devolve `payload` (o "copia e cola", é isso que vira o QR) e
   `expirationDate`. O GET precisa ir **sem corpo**, senão o Asaas pode responder 403.
-- Webhook: cadastrar a URL de `asaas-webhook` no painel, com um **token próprio** (32 a 255 caracteres, diferente da chave
+- Cliente fixo, secrets e webhook são preparados por `python tools/configurar_asaas.py` (fase 6; roda de novo sem duplicar).
+- Webhook: cadastrar a URL de `asaas-webhook` (o script acima faz isso, webhook "SmartCart"), com um **token próprio** (32 a 255 caracteres, diferente da chave
   da API). A função confere o cabeçalho `asaas-access-token`. Ela trata `PAYMENT_RECEIVED` e `PAYMENT_CONFIRMED`, acha a
-  venda pelo `externalReference` e marca como paga. Precisa ser **idempotente**: o mesmo evento pode chegar duas vezes.
+  venda pelo id da cobrança (`asaas_payment_id`) e marca como paga. Precisa ser **idempotente**: o mesmo evento pode chegar duas vezes.
 - A conta precisa ter uma chave PIX cadastrada **antes** de gerar os QR. Para testar, paga-se de verdade com o app do banco.
 
 ---
