@@ -21,6 +21,21 @@ export const routes: Routes = [
         title: 'Produtos · SmartCart Admin',
         loadComponent: () => import('./paginas/produtos/produtos').then((m) => m.Produtos),
       },
+      {
+        path: 'tags',
+        title: 'Tags · SmartCart Admin',
+        loadComponent: () => import('./paginas/tags/tags').then((m) => m.Tags),
+      },
+      {
+        path: 'vendas',
+        title: 'Vendas · SmartCart Admin',
+        loadComponent: () => import('./paginas/vendas/vendas').then((m) => m.Vendas),
+      },
+      {
+        path: 'carrinhos',
+        title: 'Carrinhos · SmartCart Admin',
+        loadComponent: () => import('./paginas/carrinhos/carrinhos').then((m) => m.Carrinhos),
+      },
       { path: '', pathMatch: 'full', redirectTo: 'produtos' },
     ],
   },

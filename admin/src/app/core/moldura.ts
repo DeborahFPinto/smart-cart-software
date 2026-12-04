@@ -20,6 +20,9 @@ interface ItemMenu {
 /** Itens do menu lateral, na ordem em que aparecem. Página nova = rota em app.routes.ts + item aqui. */
 export const MENU: ItemMenu[] = [
   { rota: '/produtos', rotulo: 'Produtos', icone: 'inventory_2' },
+  { rota: '/tags', rotulo: 'Tags', icone: 'sell' },
+  { rota: '/vendas', rotulo: 'Vendas', icone: 'receipt_long' },
+  { rota: '/carrinhos', rotulo: 'Carrinhos', icone: 'shopping_cart' },
 ];
 
 /** Moldura das páginas logadas: barra superior + menu lateral (gaveta no celular). */
