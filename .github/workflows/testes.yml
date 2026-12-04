@@ -19,4 +19,4 @@ jobs:
       - name: Testes da lógica das Edge Functions
         run: deno test supabase/functions/testes/
       - name: Checagem de tipos das Edge Functions
-        run: deno check supabase/functions/carrinho/index.ts
+        run: deno check supabase/functions/carrinho/index.ts supabase/functions/asaas-webhook/index.ts
