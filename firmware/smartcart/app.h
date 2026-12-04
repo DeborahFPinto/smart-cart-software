@@ -6,7 +6,9 @@
 // Id do produto da tag no catálogo ativo, ou carrinho::SEM_PRODUTO se ela não está cadastrada.
 // O carrinho agrupa as tags pelo id do produto (ajuste A5): o id não muda quando o catálogo é trocado.
 static int produtoDaTag(const uint8_t* epc, uint8_t len) {
-  return (int)catalogoAtivo.produtoDaTag(epc, len);
+  const int p = (int)catalogoAtivo.produtoDaTag(epc, len);
+  if (p == carrinho::SEM_PRODUTO) redeTagDesconhecida(epc, len);  // vai no próximo POST /status
+  return p;
 }
 
 // Nome, preço unitário (centavos; -1 = sem preço) e EPC (hex) de uma linha do carrinho.
@@ -42,6 +44,7 @@ static void buildCartView(CartView& v) {
   v.agora = millis();
   v.moduloOk = moduleOk;
   v.potenciaDbm = powerDbm;
+  v.wifi = USE_REDE ? (rede.wifi ? 1 : 0) : -1;
   v.totalCentavos = 0;
   v.semPreco = 0;
   v.unidades = 0;
@@ -81,6 +84,7 @@ static void buildUi(UiState& s) {
   s.baud = currentBaud;
   s.powerDbm = powerDbm;
   s.hint = diagHint;
+  redeResumo(s.rede, sizeof s.rede);
   s.totalReads = tagReads;
   strncpy(s.lastEpc, lastEpcStr, sizeof s.lastEpc - 1);
   s.lastRssi = lastRssiVal;

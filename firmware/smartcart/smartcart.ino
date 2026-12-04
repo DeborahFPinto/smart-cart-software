@@ -6,7 +6,8 @@
     log.h         say/usb/echo/LOG e LED          app.h      produtos, telas, eventos do carrinho, toque
     rfid.h        protocolo, detecção, inventário  comandos_usb.h / diagnostico.h  apoio
     catalogo_flash.h  catálogo da flash (LittleFS) ou de reserva (produtos.h)
-    carrinho.h, catalogo.h, texto.h, yrm100_proto.h (C++ puro, testados no PC), ui_carrinho.h, lcd_ui.h (telas)
+    rede.h        sincronização (catálogo e status a cada 5 min) sem travar o loop; rede_wifi.h = Wi-Fi/HTTPS no núcleo 0
+    carrinho.h, catalogo.h, api.h, texto.h, yrm100_proto.h (C++ puro, testados no PC), ui_carrinho.h, lcd_ui.h (telas)
 
   O que este sketch faz:
     1. Abre a UART do ESP32 nos pinos RFID_RX_PIN / RFID_TX_PIN
@@ -41,6 +42,7 @@
 #include "yrm100_proto.h"
 #include "carrinho.h"
 #include "catalogo.h"
+#include "api.h"
 #include "produtos.h"
 
 #include "config.h"
@@ -49,6 +51,10 @@
 #include "estado.h"
 #include "log.h"
 #include "catalogo_flash.h"
+#include "rede.h"
+#if USE_REDE == 1
+#include "rede_wifi.h"
+#endif
 #include "app.h"
 #include "rfid.h"
 #include "comandos_usb.h"
@@ -89,6 +95,7 @@ void setup() {
   if (rr == ESP_RST_BROWNOUT)
     say("  -> queda de tensão: reforce a alimentação (capacitor maior, cabo/fonte melhor).\n");
   carregarCatalogo();  // da flash, ou o de reserva (antes de ler qualquer tag)
+  redeIniciar();       // Wi-Fi e sincronização em segundo plano (núcleo 0); não espera conectar
 
 #if USE_RGB_LED
   pinMode(LED_R, OUTPUT);
@@ -120,6 +127,7 @@ void loop() {
   handleUsb();
 #endif
   pumpRx();
+  redeTick();  // respostas da rede que já chegaram + pedidos que venceram (nunca espera)
 
   if (ledOffAt && (int32_t)(millis() - ledOffAt) >= 0) {
     ledWrite(false, false, false);

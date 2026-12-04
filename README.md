@@ -16,11 +16,14 @@ Sem Wi-Fi, sem banco de dados.
 | `firmware/smartcart/yrm100_proto.h` | Protocolo do YRM100 (C++ puro, reaproveitável no firmware final) |
 | `firmware/smartcart/catalogo.h`, `texto.h` | Catálogo de produtos: leitor do JSON da rota `/catalogo` e busca por EPC/id; tirar acentos (C++ puro) |
 | `firmware/smartcart/catalogo_flash.h` | Carrega `/catalogo.json` da flash (LittleFS) ou o catálogo de reserva |
+| `firmware/smartcart/rede.h`, `rede_wifi.h`, `api.h` | Wi-Fi e sincronização com a API (catálogo e status a cada 5 min), sem travar a leitura |
+| `firmware/smartcart/segredos.exemplo.h` | Modelo do `segredos.h` (Wi-Fi, URL da API, token do carrinho; fora do git) |
 | `firmware/smartcart/produtos.h` | Catálogo de reserva, **gerado** por `tools/gerar_produtos_h.py` a partir de `catalogo_reserva.json` |
 | `tools/capturar_tags.py` | Lê as tags pela USB e monta `produtos.json` (EPC, nome, preço) |
 | `test/host_test.cpp` | Testa o protocolo no PC |
 | `test/carrinho_test.cpp` | Testa a lógica do carrinho no PC (agrupamento, remoção automática, ajuste manual) |
 | `test/catalogo_test.cpp` | Testa o catálogo no PC (JSON válido/inválido, 1000 produtos e 4000 tags, troca com o carrinho cheio) |
+| `test/api_test.cpp` | Testa no PC a parte da rede que não depende de Wi-Fi (agenda, status, tags sem cadastro) |
 | `tools/analisar_lacunas.py` | A partir de uma gravação de leituras, simula a remoção automática para vários tempos |
 | `test/sim/` | Roda o sketch + tela contra um YRM100 simulado (`run_all.sh`) e gera prévia aproximada da tela |
 
@@ -90,8 +93,17 @@ Potência **20 dBm** (`RFID_POWER_DBM`; ver "Alcance e potência") e **sem filtr
 - **Removido à mão, mas ainda no cesto:** se a tag continuar sendo lida, ela **não volta** (senão a remoção manual seria desfeita na leitura seguinte). Ela volta a valer depois de `CART_AUSENCIA_MS` sem leitura, ou seja, depois de sair do cesto. O pagamento ("Simular pagamento") faz o mesmo com o carrinho inteiro.
 - **Nomes e preços:** vêm do catálogo (ver abaixo). As tags são agrupadas pelo **id do produto** do catálogo.
 
+### Rede (`firmware/smartcart/rede.h`, `rede_wifi.h`)
+- **Configurar:** copie `firmware/smartcart/segredos.exemplo.h` para `segredos.h` e preencha o Wi-Fi (2,4 GHz, WPA2-Personal), a URL da API e o id/token do carrinho (`python tools/novo_carrinho.py carrinho-01`). Sem `segredos.h` o firmware compila sem rede (`USE_REDE 0`).
+- **Nunca trava a leitura (RNF08):** o Wi-Fi e o HTTPS rodam numa tarefa do FreeRTOS no **núcleo 0**; o `loop` (RFID, tela, toque) roda no núcleo 1 e só troca mensagens com ela por filas. Sem rede, o carrinho continua lendo, somando e respondendo ao toque; a tarefa tenta reconectar com espera crescente (1, 2, 4… até 60 s).
+- **Catálogo (RF04):** ao ligar e a cada 5 min (`REDE_CATALOGO_MS`), `GET /catalogo?versao=<a que tem>`. Se mudou, a tarefa grava em `/catalogo.tmp`, valida, troca pelo `/catalogo.json` e entrega o catálogo pronto; a troca no `loop` é instantânea. Desligado sem Wi-Fi, o carrinho sobe com o último catálogo salvo.
+- **Status:** ao ligar e a cada 5 min (`REDE_STATUS_MS`), `POST /status` com `bateria` (`null` até a fase 8), `fw` (`FW_VERSAO`) e até 20 EPCs lidos sem cadastro (aparecem em "Tags sem cadastro" no admin). Depois de uma falha, tenta de novo em 30 s.
+- **Na tela:** ícone de Wi-Fi no cabeçalho (3 barras cheias = conectado; só o contorno = sem rede). No diagnóstico, a última linha mostra Wi-Fi, versão e origem do catálogo e há quanto tempo sincronizou.
+- **Log:** `#LOG,REDE,...` (conexão, IP e sinal, catálogo baixado/em dia, status, falhas com o código HTTP). No modo UART0 os logs internos do Wi-Fi ficam desligados (iriam para a linha do módulo).
+- **Limitação:** uma tag sem cadastro que já está no carrinho continua como "Tag XXXXXX" depois que o admin a cadastra; ela ganha nome e preço quando sair e voltar ao cesto.
+
 ### Catálogo (`firmware/smartcart/catalogo.h`)
-- **De onde vem:** na inicialização o carrinho monta a LittleFS e lê `/catalogo.json`, no mesmo formato da rota `GET /catalogo` da API (`docs/API.md`). Se o arquivo não existir ou estiver estragado, usa o **catálogo de reserva** compilado no firmware (`produtos.h`). Quem vai gravar o `/catalogo.json` é a rede (fase 5).
+- **De onde vem:** na inicialização o carrinho monta a LittleFS e lê `/catalogo.json`, no mesmo formato da rota `GET /catalogo` da API (`docs/API.md`). Se o arquivo não existir ou estiver estragado, usa o **catálogo de reserva** compilado no firmware (`produtos.h`). Quem grava o `/catalogo.json` é a rede (abaixo).
 - **Tudo ou nada:** um JSON inválido, cortado ou acima dos limites é recusado inteiro e o catálogo anterior continua valendo. Tag de um produto que não está no catálogo é descartada (e contada no log).
 - **Limites (RNF09):** 1000 produtos e 4000 tags. O catálogo cheio ocupa ~101 KB de RAM (produto: 40 bytes; tag: 16 bytes, EPC em binário) e a busca é binária por EPC e por id. O JSON é lido em fluxo (um byte de cada vez), sem carregar o arquivo inteiro na memória: o JSON cheio tem ~250 KB e a placa não tem PSRAM.
 - **Nomes:** os acentos são tirados ao carregar (as fontes da tela só têm ASCII) e o nome é cortado em 30 caracteres.
@@ -171,6 +183,6 @@ Pegadinhas nos materiais: (a) o "Quick use" rotula `07 D0` como 26 dBm, mas o pr
 
 ## 5. O que foi (e o que não foi) verificado
 
-**Verificado no PC:** o protocolo gera exatamente os bytes dos manuais/repositórios e o parser recupera frames com ruído e checksum errado (`test/host_test.cpp`); o sketch compila e roda de ponta a ponta, **nos dois modos de ligação** (UART0 e UART2), em 10 cenários contra um YRM100 simulado (ligação ok, baud 9600, módulo sem energia, lixo na linha, módulo que liga depois, comandos do Serial Monitor, carrinho com leitura intermitente e remoção automática, interface de toque com +/−, catálogo da flash com troca de catálogo, arquivo estragado → reserva): `test/sim/run_all.sh` (no Windows: `CXX="python -m ziglang c++" bash test/sim/run_all.sh`). A lógica do carrinho e o catálogo têm testes próprios em `test/carrinho_test.cpp` e `test/catalogo_test.cpp`. Em 12/11/2026 o sketch também foi compilado com a toolchain real do ESP32 (core 3.3.12) e a LovyanGFX real. No modo UART0 o teste confirma que o sketch **nunca** escreve no Serial. O conteúdo desenhado na tela também é conferido (tags, RSSI, avisos) e uma prévia aproximada em PNG é gerada.
+**Verificado no PC:** o protocolo gera exatamente os bytes dos manuais/repositórios e o parser recupera frames com ruído e checksum errado (`test/host_test.cpp`); o sketch compila e roda de ponta a ponta, **nos dois modos de ligação** (UART0 e UART2), em 11 cenários contra um YRM100 simulado (ligação ok, baud 9600, módulo sem energia, lixo na linha, módulo que liga depois, comandos do Serial Monitor, carrinho com leitura intermitente e remoção automática, interface de toque com +/−, catálogo da flash com troca de catálogo, arquivo estragado → reserva, rede com catálogo/status/Wi-Fi caindo, com um transporte de mentira): `test/sim/run_all.sh` (no Windows: `CXX="python -m ziglang c++" bash test/sim/run_all.sh`). A lógica do carrinho, o catálogo e a parte da rede sem Wi-Fi têm testes próprios em `test/carrinho_test.cpp`, `test/catalogo_test.cpp` e `test/api_test.cpp`. Em 12/11/2026 o sketch também foi compilado com a toolchain real do ESP32 (core 3.3.12) e a LovyanGFX real. No modo UART0 o teste confirma que o sketch **nunca** escreve no Serial. O conteúdo desenhado na tela também é conferido (tags, RSSI, avisos) e uma prévia aproximada em PNG é gerada.
 
 **Não verificado:** (1) a compilação com a toolchain real do ESP32 e com a **biblioteca LovyanGFX real** — usei uma versão mínima simulada, então nomes de campos da configuração do display podem precisar de ajuste na primeira compilação; (2) a aparência real da tela (fontes, cores, orientação — a prévia usa outra fonte); (3) o comportamento com o hardware. A primeira gravação é o teste definitivo; se algo falhar, mande a mensagem de erro de compilação ou uma foto da tela.

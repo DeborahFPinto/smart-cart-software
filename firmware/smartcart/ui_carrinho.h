@@ -34,6 +34,7 @@ struct CartUiItem {
 struct CartView {
   bool moduloOk = false;
   int potenciaDbm = 0;
+  int wifi = -1;     // 1 conectado, 0 sem rede, -1 firmware sem rede (sem ícone)
   int n = 0;         // linhas
   int unidades = 0;  // soma das quantidades
   CartUiItem itens[CART_UI_MAX];  // a mais recente primeiro
@@ -220,8 +221,8 @@ static void cuSeta(const CuRet& b, bool paraCima, bool ativa) {
 static void cuCabecalho(const CartView& v) {
   const bool toast = cuToast[0] && (int32_t)(v.agora - cuToastAte) < 0;
   char k[160];
-  snprintf(k, sizeof k, "%d|%s|%u|%d|%d", (int)cuTela, toast ? cuToast : "", (unsigned)cuToastCor, v.moduloOk,
-           v.potenciaDbm);
+  snprintf(k, sizeof k, "%d|%s|%u|%d|%d|%d", (int)cuTela, toast ? cuToast : "", (unsigned)cuToastCor, v.moduloOk,
+           v.potenciaDbm, v.wifi);
   if (!cuMudou(CK_HDR, k)) return;
   const uint16_t bg = toast ? cuToastCor : K_BRAND;
   tft.fillRect(0, 0, CU_W, HDR_H, bg);
@@ -237,6 +238,14 @@ static void cuCabecalho(const CartView& v) {
   const int xs = CU_W - 14 - w;
   tft.fillCircle(xs - 12, HDR_H / 2, 5, v.moduloOk ? K_DOT_OK : K_DOT_BAD);
   cuTexto(xs, (HDR_H - cuAltura(FS9)) / 2, st, K_WHITE, bg, FS9);
+  if (v.wifi >= 0) {  // Wi-Fi: 3 barras cheias = conectado; só o contorno = sem rede
+    const int x0 = xs - 12 - 5 - 14 - 20;
+    for (int i = 0; i < 3; i++) {
+      const int h = 6 + 5 * i, x = x0 + 7 * i, y = HDR_H / 2 + 8 - h;
+      if (v.wifi) tft.fillRect(x, y, 5, h, K_WHITE);
+      else tft.drawRect(x, y, 5, h, K_OFF);
+    }
+  }
 }
 
 static void cuLimparCorpo() { tft.fillRect(0, HDR_H, CU_W, 320 - HDR_H, K_BG); }

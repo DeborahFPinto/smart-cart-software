@@ -108,6 +108,33 @@
 #ifndef LOG_CATALOGO
 #define LOG_CATALOGO 1      // origem (flash/reserva), versão, tamanho e heap livre ao carregar o catálogo
 #endif
+
+// Rede (fase 5; rede.h + rede_wifi.h). Wi-Fi, URL da API e token do carrinho ficam em segredos.h (fora do git).
+//   USE_REDE 1 = Wi-Fi + HTTPS numa tarefa do FreeRTOS no núcleo 0 (padrão quando existe segredos.h)
+//   USE_REDE 0 = sem rede (sem segredos.h, ou para testar só a leitura)
+//   USE_REDE 2 = transporte de mentira do simulador de testes (test/sim)
+#ifndef USE_REDE
+#if __has_include("segredos.h")
+#define USE_REDE 1
+#else
+#define USE_REDE 0
+#endif
+#endif
+#ifndef FW_VERSAO
+#define FW_VERSAO "0.5.0"   // vai no POST /status e aparece no admin
+#endif
+#ifndef REDE_CATALOGO_MS
+#define REDE_CATALOGO_MS 300000  // RF04: pergunta se o catálogo mudou a cada 5 min (e ao ligar)
+#endif
+#ifndef REDE_STATUS_MS
+#define REDE_STATUS_MS 300000    // POST /status a cada 5 min (e ao ligar): o admin mostra "offline" após 10 min
+#endif
+#ifndef REDE_REPETIR_MS
+#define REDE_REPETIR_MS 30000    // depois de uma falha (HTTP ou rede), tenta de novo em 30 s
+#endif
+#ifndef REDE_TIMEOUT_MS
+#define REDE_TIMEOUT_MS 8000     // tempo máximo de cada pedido HTTPS
+#endif
 // ============================================================================
 
 #define RFID_ON_UART0 ((RFID_RX_PIN) == 3 && (RFID_TX_PIN) == 1)
