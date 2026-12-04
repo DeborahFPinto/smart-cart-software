@@ -184,15 +184,16 @@ dividida com ele e `Serial.print` continua proibido.
 - [x] `tools/monitor_carrinho.py` mostra também as linhas `#LOG` (com filtro por módulo).
 - [x] Os dois modos do simulador (`uart0` e `usb`) continuam testados; o padrão do firmware segue `uart0`.
 - [x] `README.md`: tirar a recomendação de mudar para o conector P3 (a ligação atual é a definitiva).
-- [ ] Compilar e **gravar na placa** (sai finalmente o firmware com a remoção automática em 10 s).
+- [x] Compilar e **gravar na placa** (sai finalmente o firmware com a remoção automática em 10 s).
 
 **Pronto quando**
 - [x] `run_all.sh` passa (16 cenários + testes do protocolo e do carrinho; o cenário 1 confere o `#LOG`).
-- [ ] Na placa: mesmas leituras, mesma tela, remoção em 10 s; `tools/monitor_carrinho.py` mostra as linhas `#LOG`
+- [x] Na placa: mesmas leituras, mesma tela, remoção em 10 s; `tools/monitor_carrinho.py` mostra as linhas `#LOG`
       sem atrapalhar a leitura das tags.
 - [x] Nenhum módulo novo passa de ~350 linhas (`ui_carrinho.h` e `lcd_ui.h` já eram separados e ficaram como estavam).
-Mesclada na `main` em 03/12/2026 antes do teste na placa (decisão do Gabriel); os dois itens da placa são conferidos
-logo em seguida, com o firmware da `main`.
+Mesclada na `main` em 03/12/2026 antes do teste na placa (decisão do Gabriel). Teste na placa no mesmo dia, com o
+firmware da `main`: 3 tags, 598 leituras em 3 min, itens adicionados na hora, remoção automática aos 10,0 s, [-]/[+]
+funcionando e `#LOG,RFID,configurado...` no monitor. (Nesse dia o CH340 apareceu na COM17.)
 
 ---
 
