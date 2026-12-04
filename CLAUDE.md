@@ -63,8 +63,8 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 | `firmware/smartcart/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
 | `firmware/smartcart/segredos.exemplo.h` | Modelo do `segredos.h` (Wi-Fi, URL da API, token do carrinho); o `segredos.h` real fica fora do git |
 | `supabase/` | Supabase CLI (`config.jsonc`, `migrations/`, `functions/carrinho/` + `functions/testes/`, `seed.sql`). Rodar com `npx supabase ...` (sem Docker) |
-| `admin/` | PWA do admin em Angular (criado na fase 9) |
-| `.github/workflows/` | `testes.yml` roda `test/sim/run_all.sh` (g++ no Ubuntu) e os testes Deno das funções a cada push |
+| `admin/` | PWA do admin (Angular 22 + Material + supabase-js), fase 9+: `npx ng serve` / `npx ng test --watch=false` / `npx ng build`; ver `admin/README.md`. Só usa a chave **pública** |
+| `.github/workflows/` | `testes.yml` roda `test/sim/run_all.sh` (g++ no Ubuntu), os testes Deno das funções e o teste + build do admin a cada push |
 | `tools/*.py` | PC ↔ ESP pela serial: `capturar_tags`, `medir_rssi` (linhas `#R`), `monitor_carrinho`; `analisar_lacunas` (offline: escolhe `CART_AUSENCIA_MS` a partir de um CSV); Supabase: `aplicar_migrations`, `novo_carrinho`, `testar_api_carrinho` |
 | `test/` | Testes do protocolo e do carrinho + simulador que compila o `.ino` real contra shims de Arduino/LovyanGFX |
 | `medicoes/` | CSVs de RSSI de 03/11/2026 (15 e 18 dBm) e logs de alcance/potência de 13/11/2026 |

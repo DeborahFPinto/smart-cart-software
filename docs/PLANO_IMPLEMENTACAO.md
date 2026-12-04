@@ -399,24 +399,24 @@ Branch `fase-09-pwa-base` · RF05 · depende de: 1
 molde para as outras.
 
 **Tarefas**
-- [ ] `ng new admin --style=css --ssr=false` dentro do repositório; `ng add @angular/material`; `ng add @angular/pwa`;
-      `npm i @supabase/supabase-js`; `ng generate environments`.
-- [ ] `core/supabase.service.ts` (cliente único), `core/auth.service.ts` (sessão em *signal*), `core/auth.guard.ts`.
-- [ ] Layout: barra superior + menu lateral (Produtos, Tags, Vendas, Painel, Carrinhos) + sair.
-- [ ] Login com e-mail e senha; mensagem clara para senha errada.
-- [ ] **Produtos:** tabela com busca, ordenação e paginação; criar e editar num diálogo (SKU, nome até 30 caracteres,
+- [x] `ng new admin --style=css --ssr=false` dentro do repositório; `ng add @angular/material`; `ng add @angular/pwa`;
+      `npm i @supabase/supabase-js`; `ng generate environments`. (Angular 22: OnPush e sem zone.js por padrão; testes com Vitest.)
+- [x] `core/supabase.service.ts` (cliente único), `core/auth.service.ts` (sessão em *signal*), `core/auth.guard.ts`.
+- [x] Layout: barra superior + menu lateral (Produtos, Tags, Vendas, Painel, Carrinhos) + sair.
+- [x] Login com e-mail e senha; mensagem clara para senha errada.
+- [x] **Produtos:** tabela com busca, ordenação e paginação; criar e editar num diálogo (SKU, nome até 30 caracteres,
       preço digitado em reais e salvo em centavos, estoque, ativo); aviso de sucesso ou erro.
-- [ ] Ícones e nome "SmartCart Admin" no `manifest.webmanifest`.
-- [ ] `admin/vercel.json` com o redirecionamento de todas as rotas para `index.html`; projeto na Vercel com
+- [x] Ícones e nome "SmartCart Admin" no `manifest.webmanifest`.
+- [x] `admin/vercel.json` com o redirecionamento de todas as rotas para `index.html`; projeto na Vercel com
       *Root Directory* `admin`; variáveis no `environment.ts` (URL e chave **pública**).
-- [ ] Job no `testes.yml`: `npm ci && npx ng build` em `admin/`.
-- [ ] `admin/README.md`: como rodar (`npx ng serve`) e publicar.
+- [x] Job no `testes.yml`: `npm ci`, `npx ng test` e `npx ng build` em `admin/`.
+- [x] `admin/README.md`: como rodar (`npx ng serve`) e publicar.
 
 **Pronto quando**
 - [ ] Sem login, qualquer rota leva ao login; com login, as telas abrem.
 - [ ] Produto criado ou editado no admin aparece no banco, e a versão do catálogo sobe.
 - [ ] URL da Vercel abre no celular e o navegador oferece "Instalar app"; atualizar a página em `/produtos` não dá 404.
-- [ ] Nenhuma chave secreta no código do admin (só a URL e a chave pública).
+- [x] Nenhuma chave secreta no código do admin (só a URL e a chave pública).
 
 ---
 
