@@ -13,8 +13,9 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { mensagemDeErro } from '../../core/erros';
-import { campoParaCentavos, centavosParaCampo } from '../../core/formato';
+import { campoParaCentavos, centavosParaCampo, reais } from '../../core/formato';
 import { Preco } from '../../core/preco';
+import { PRECO_MINIMO, precoAbaixoDoMinimo } from '../../core/regras';
 import { Produto } from '../../core/tipos';
 import { ProdutosService } from './produtos.service';
 
@@ -157,6 +158,12 @@ export class ProdutoDialogo {
     };
     if (!dados.nome || !dados.sku) {
       this.erro.set('Nome e SKU não podem ficar em branco.');
+      return;
+    }
+    if (precoAbaixoDoMinimo(dados.preco, dados.ativo)) {
+      this.erro.set(
+        `À venda, o preço mínimo é ${reais(PRECO_MINIMO)} (o PIX do Asaas não aceita menos). Aumente o preço ou desligue "À venda".`,
+      );
       return;
     }
     this.salvando.set(true);
