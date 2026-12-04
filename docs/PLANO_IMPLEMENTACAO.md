@@ -191,6 +191,8 @@ dividida com ele e `Serial.print` continua proibido.
 - [ ] Na placa: mesmas leituras, mesma tela, remoção em 10 s; `tools/monitor_carrinho.py` mostra as linhas `#LOG`
       sem atrapalhar a leitura das tags.
 - [x] Nenhum módulo novo passa de ~350 linhas (`ui_carrinho.h` e `lcd_ui.h` já eram separados e ficaram como estavam).
+Mesclada na `main` em 03/12/2026 antes do teste na placa (decisão do Gabriel); os dois itens da placa são conferidos
+logo em seguida, com o firmware da `main`.
 
 ---
 
