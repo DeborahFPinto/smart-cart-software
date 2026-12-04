@@ -6,7 +6,7 @@ Contrato (tabelas e API): seção 4 do [`docs/PLANO_SOFTWARE.md`](../docs/PLANO_
 | Pasta / arquivo | O que é |
 |---|---|
 | `migrations/` | Todo o esquema do banco: tabelas, triggers, views, segurança. **Toda mudança no banco é uma migration nova** |
-| `seed.sql` | Dados de teste: 7 produtos fictícios e as 11 tags que temos (pode rodar mais de uma vez) |
+| `seed.sql` | Dados de teste: 7 produtos fictícios e as 11 tags que temos (pode rodar mais de uma vez). Regra: produto custa **no mínimo R$ 5,00** (mínimo do PIX no Asaas) |
 | `testes/regras.sql` | Confere as regras automáticas (versão do catálogo, baixa de estoque, restrições) e desfaz tudo no final |
 | `functions/carrinho/` | Edge Function que o carrinho chama (`/catalogo`, `/status`, `/cobranca`); exemplos em [`docs/API.md`](../docs/API.md) |
 | `functions/asaas-webhook/` | Edge Function que o Asaas chama quando uma cobrança é paga/vence/é removida |
