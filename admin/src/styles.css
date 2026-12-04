@@ -27,8 +27,10 @@
   line-height: 1.1;
   letter-spacing: 0.005em;
   color: var(--sc-vinho);
+  text-wrap: balance;
 }
 .pagina-sub {
+  text-wrap: pretty;
   margin: 0 0 20px;
   min-height: 1.25rem; /* reservado: o texto chega com os dados e não empurra nada */
   font: var(--mat-sys-body-medium);
@@ -278,6 +280,9 @@ html {
   --mat-dialog-subhead-line-height: 1.25;
   --mat-dialog-subhead-tracking: 0.005em;
   --mat-dialog-subhead-color: var(--sc-vinho);
+}
+.mat-mdc-dialog-title {
+  text-wrap: balance;
 }
 .form-linha {
   display: flex;

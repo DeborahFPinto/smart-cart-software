@@ -137,7 +137,7 @@ const TEXTO_2 = '#5b4446';
           </div>
           @if (!carregou()) {
             <ol class="ranking" aria-hidden="true">
-              @for (i of [1, 2, 3, 4, 5]; track i) {
+              @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track i) {
                 <li>
                   <span class="pos">{{ i }}</span>
                   <div class="info">
@@ -371,6 +371,18 @@ const TEXTO_2 = '#5b4446';
       background: var(--sc-vinho);
     }
 
+    /* Computador: o gráfico cresce até a altura do ranking (sem buraco embaixo dele) */
+    @media (min-width: 1000px) {
+      .blocos > .bloco:first-child {
+        display: flex;
+        flex-direction: column;
+      }
+      .tela-grafico {
+        flex: 1;
+        height: auto;
+        min-height: 260px;
+      }
+    }
     @media (max-width: 999px) {
       .blocos {
         grid-template-columns: minmax(0, 1fr);

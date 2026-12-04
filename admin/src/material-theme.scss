@@ -100,6 +100,9 @@ body {
 }
 
 // Superfícies do navegador também com a cara do app.
+html {
+  scrollbar-color: #c98a92 var(--sc-fundo);
+}
 ::selection {
   background: var(--sc-rosa);
   color: var(--sc-vinho-escuro);

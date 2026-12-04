@@ -24,5 +24,5 @@ export const STATUS_VENDA: Record<StatusVenda, { rotulo: string; classe: string 
   pago: { rotulo: 'Pago', classe: 'ok' },
   aguardando: { rotulo: 'Aguardando', classe: 'aviso' },
   cancelado: { rotulo: 'Cancelado', classe: '' },
-  expirado: { rotulo: 'Expirado', classe: 'erro' },
+  expirado: { rotulo: 'Expirado', classe: '' },
 };

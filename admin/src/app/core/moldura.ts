@@ -104,7 +104,6 @@ export const MENU: ItemMenu[] = [
       font-size: 1.625rem;
       line-height: 1;
       letter-spacing: 0.01em;
-      text-shadow: 2px 2px 0 var(--sc-vinho-escuro);
     }
     .marca-admin {
       font: var(--mat-sys-label-large);

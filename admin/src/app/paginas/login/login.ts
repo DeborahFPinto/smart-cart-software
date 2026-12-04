@@ -100,7 +100,6 @@ import { AuthService } from '../../core/auth.service';
       font-size: clamp(4.5rem, 11vw, 9rem);
       line-height: 0.92;
       letter-spacing: 0.005em;
-      text-shadow: 4px 4px 0 var(--sc-vinho-escuro);
     }
     .marca-texto {
       max-width: 34ch;
