@@ -424,15 +424,16 @@ molde para as outras.
 Branch `fase-10-pwa-cadastros` · RF05 · depende de: 9 (e 5 para testar as tags desconhecidas com o carrinho)
 
 **Tarefas**
-- [ ] **Tags:** lista EPC → produto, com busca; adicionar à mão (24 caracteres hexadecimais, convertido para
+- [x] **Tags:** lista EPC → produto, com busca; adicionar à mão (24 caracteres hexadecimais, convertido para
       maiúsculas); trocar o produto; excluir.
-- [ ] **Tags lidas e não cadastradas:** lista de `tags_desconhecidas` (EPC, carrinho, quando); escolher o produto e
+- [x] **Tags lidas e não cadastradas:** lista de `tags_desconhecidas` (EPC, carrinho, quando); escolher o produto e
       salvar. Isso grava em `tags` e apaga de `tags_desconhecidas` numa função SQL `associar_tag(epc, produto)` (nova
-      migration), para não ficar pela metade. Opção "descartar".
-- [ ] **Vendas:** lista com status (cor por status), valor, data e carrinho; filtro por status e período; detalhe com os
+      migration `…20261204000001_associar_tag.sql`, testada em `supabase/testes/regras.sql`), para não ficar pela
+      metade. Opção "descartar". **Aplicar no banco:** `python tools/aplicar_migrations.py --testar`.
+- [x] **Vendas:** lista com status (cor por status), valor, data e carrinho; filtro por status e período; detalhe com os
       itens, as quantidades e os preços da época.
-- [ ] **Carrinhos:** online se o último contato foi há menos de 10 min; bateria; versão do firmware.
-- [ ] **Estoque:** destaque em Produtos para estoque baixo (≤ 5) ou negativo.
+- [x] **Carrinhos:** online se o último contato foi há menos de 10 min; bateria; versão do firmware.
+- [x] **Estoque:** destaque em Produtos para estoque baixo (≤ 5) ou negativo.
 
 **Pronto quando**
 - [ ] Etiqueta nova passada perto do carrinho aparece em "não cadastradas" em até 5 min; associada no admin, o carrinho a
