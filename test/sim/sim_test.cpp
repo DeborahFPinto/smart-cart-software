@@ -6,6 +6,40 @@
 #include <tuple>
 #include "Arduino.h"
 #include "LovyanGFX.hpp"
+#include "../../firmware/smartcart/api.h"
+
+// Transporte de rede de mentira (USE_REDE 2, ver rede.h): o cenário vê os pedidos do loop e injeta as respostas.
+static std::deque<api::Pedido> simPedidos;
+static std::deque<api::Resposta> simRespostas;
+static void transporteIniciar() {}
+static bool transporteEnviar(const api::Pedido& p) {
+  simPedidos.push_back(p);
+  return true;
+}
+static bool transporteReceber(api::Resposta& r) {
+  if (simRespostas.empty()) return false;
+  r = simRespostas.front();
+  simRespostas.pop_front();
+  return true;
+}
+static void simResponder(api::TipoResposta tipo, api::TipoPedido pedido = api::P_CATALOGO, bool ok = false,
+                         int status = 0, const char* texto = "", catalogo::Catalogo* cat = nullptr) {
+  api::Resposta r;
+  r.tipo = tipo;
+  r.pedido = pedido;
+  r.ok = ok;
+  r.status = status;
+  r.catalogo = cat;
+  snprintf(r.texto, sizeof r.texto, "%s", texto);
+  simRespostas.push_back(r);
+}
+static std::vector<api::Pedido> pedidosDe(api::TipoPedido t) {
+  std::vector<api::Pedido> v;
+  for (auto& p : simPedidos)
+    if (p.tipo == t) v.push_back(p);
+  return v;
+}
+
 #include "../../firmware/smartcart/smartcart.ino"
 
 static int fails = 0;
@@ -373,6 +407,99 @@ int main(int argc, char** argv) {
       const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
       expectTrue("log #LOG,CATALOGO da reserva", ch.find("#LOG,CATALOGO,reserva: versao ") != std::string::npos &&
                                                      ch.find(" - json cortado\n") != std::string::npos);
+      break;
+    }
+
+    case 11: {  // rede (fase 5): catálogo e status periódicos, tag sem cadastro, troca de catálogo, Wi-Fi caindo
+      printf("== Cenário 11: rede (períodos de %d s no teste): catálogo, status, Wi-Fi ==\n", REDE_STATUS_MS / 1000);
+      std::vector<uint8_t> leite(12);
+      catalogo::epcDoTexto("E2004717D9706426E17E010C", leite.data());
+      sim.field = {{epcN(1), -60, 3000, 120000}, {leite, -58, 4000, 120000}, {epcN(2), -62, 34000, 120000}};
+      setup();
+      const uint32_t versaoReserva = catalogoAtivo.versao();
+      const uint32_t t0 = g_now;  // o setup() já gastou tempo (detecção do módulo); os pedidos contam daqui
+      printf("  fim do setup em %u ms\n", (unsigned)t0);
+      runFor(10);
+      {
+        auto cats = pedidosDe(api::P_CATALOGO);
+        auto sts = pedidosDe(api::P_STATUS);
+        expectTrue("ao ligar: pede o catálogo com a versão que tem", cats.size() == 1 && cats[0].versao == versaoReserva);
+        expectTrue("ao ligar: manda o status (bateria null, fw, sem tags)",
+                   sts.size() == 1 && std::string(sts[0].corpo) ==
+                                          "{\"bateria\":null,\"fw\":\"" FW_VERSAO "\",\"tags_desconhecidas\":[]}");
+      }
+      runUntil(t0 + 1000);
+      expectTrue("antes de conectar: ícone de Wi-Fi 'sem rede'", cartView.wifi == 0);
+      simResponder(api::R_WIFI, api::P_CATALOGO, true, 0, "ip 10.0.0.2");
+      simResponder(api::R_CATALOGO_IGUAL);
+      simResponder(api::R_STATUS_OK, api::P_STATUS);
+      runUntil(t0 + 8000);
+      snap("rede_conectada");
+      expect("avisa que conectou", "Wi-Fi conectado\n");
+      expectTrue("ícone de Wi-Fi 'conectado'", cartView.wifi == 1);
+      expectTrue("leite (reserva) e tag sem cadastro no carrinho", bodyNow("Leite Integral") && bodyNow("Tag 000001"));
+      const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+      expectTrue("log da tag sem cadastro",
+                 ch.find("#LOG,REDE,tag sem cadastro: E20000000000000000000001 (1 na lista)\n") != std::string::npos);
+      expectTrue("o leite (cadastrado) não entra na lista", ch.find("tag sem cadastro: E2004717D9706426E17E010C") == std::string::npos);
+      runUntil(t0 + 19900);
+      expectTrue("nada de pedido novo antes do período", simPedidos.size() == 2);
+      runUntil(t0 + 20100);
+      {
+        auto sts = pedidosDe(api::P_STATUS);
+        expectTrue("status do período leva a tag sem cadastro",
+                   sts.size() == 2 && std::string(sts[1].corpo).find("\"E20000000000000000000001\"") != std::string::npos);
+        expectTrue("catálogo pedido de novo no período", pedidosDe(api::P_CATALOGO).size() == 2);
+      }
+      // a API mudou: leite mais caro e a tag 1 agora é um produto novo
+      auto* novo = new catalogo::Catalogo;
+      novo->carregarTexto("{\"versao\":99,\"produtos\":[{\"id\":1,\"nome\":\"Leite Integral 1L\",\"preco\":600},"
+                          "{\"id\":50,\"nome\":\"P\xC3\xA3o de Queijo\",\"preco\":990}],"
+                          "\"tags\":[{\"epc\":\"E2004717D9706426E17E010C\",\"produto\":1},"
+                          "{\"epc\":\"E20000000000000000000002\",\"produto\":50}]}");
+      simResponder(api::R_CATALOGO_NOVO, api::P_CATALOGO, false, 200, "", novo);
+      simResponder(api::R_FALHA, api::P_STATUS, false, 500, "erro interno");
+      runUntil(t0 + 21000);
+      snap("catalogo_da_rede");
+      expect("troca de catálogo avisada", "Catalogo atualizado: versao 99, 2 produtos\n");
+      expectTrue("log do catálogo novo (origem rede)", ch.find("#LOG,CATALOGO,rede: versao 99, 2 produtos, 2 tags,") != std::string::npos);
+      expectTrue("leite com o preço novo na tela", bodyNow("Leite Integral") && bodyNow("R$ 6,00"));
+      expectTrue("log da falha do status", ch.find("#LOG,REDE,status falhou (500): erro interno\n") != std::string::npos);
+      runUntil(t0 + 26200);  // falhou em t0 + ~20,1 s -> tenta de novo em REDE_REPETIR_MS (5 s no teste)
+      {
+        auto sts = pedidosDe(api::P_STATUS);
+        expectTrue("status repetido depois da falha, ainda com a tag",
+                   sts.size() == 3 && std::string(sts[2].corpo).find("\"E20000000000000000000001\"") != std::string::npos);
+      }
+      simResponder(api::R_STATUS_OK, api::P_STATUS);
+      simResponder(api::R_WIFI, api::P_CATALOGO, false, 0, "(status 5)");
+      runUntil(t0 + 36000);
+      snap("sem_wifi");
+      expect("avisa que o Wi-Fi caiu", "Wi-Fi caiu\n");
+      expectTrue("ícone de Wi-Fi 'sem rede'", cartView.wifi == 0);
+      expect("sem Wi-Fi, o carrinho continua lendo (RNF08): produto novo do catálogo entra", "[+] Pao de Queijo  R$ 9,90");
+      {
+        char r[80];
+        redeResumo(r, sizeof r);
+        printf("\n  diagnóstico: \"%s\"\n", r);
+        expectTrue("linha de rede do diagnóstico", std::string(r).find("WiFi sem rede | catalogo v99 (rede) | sinc ha") == 0);
+      }
+      runUntil(t0 + 46500);
+      {
+        auto cats = pedidosDe(api::P_CATALOGO);
+        auto sts = pedidosDe(api::P_STATUS);
+        expectTrue("próximo pedido de catálogo já com a versão 99", cats.size() == 3 && cats[2].versao == 99);
+        // status confirmado: a lista esvazia; a tag 1 continua no cesto e sem cadastro, então volta na leitura
+        // seguinte e vai de novo (o banco atualiza o "visto_em"). A tag 2 virou produto: não vai.
+        const std::string c4 = sts.size() == 4 ? sts[3].corpo : "";
+        expectTrue("próximo status: a tag 1 de novo (uma vez), a tag 2 (cadastrada agora) não",
+                   c4.find("[\"E20000000000000000000001\"]") != std::string::npos);
+        size_t vezes = 0;
+        for (size_t i = ch.find("tag sem cadastro: E20000000000000000000001 (1 na lista)"); i != std::string::npos;
+             i = ch.find("tag sem cadastro: E20000000000000000000001 (1 na lista)", i + 1))
+          vezes++;
+        expectTrue("a lista foi esvaziada depois da confirmação (a tag 1 entrou de novo)", vezes == 2);
+      }
       break;
     }
   }
