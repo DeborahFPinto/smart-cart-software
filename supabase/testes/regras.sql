@@ -64,6 +64,35 @@ begin
     raise exception 'FALHOU: aceitou nome com 31 caracteres';
   exception when check_violation then null;
   end;
+
+  -- 7) catalogo_atual: null na versão atual; senão só produtos ativos e as tags deles.
+  select versao into v0 from public.catalogo;
+  if public.catalogo_atual(v0) is not null then raise exception 'FALHOU: catalogo_atual não devolveu null na versão atual'; end if;
+  update public.produtos set ativo = false where id = p_id;
+  if (select public.catalogo_atual(0) -> 'produtos') @> jsonb_build_array(jsonb_build_object('id', p_id)) then
+    raise exception 'FALHOU: catalogo_atual trouxe produto inativo';
+  end if;
+  if (select public.catalogo_atual(0) -> 'tags') @> jsonb_build_array(jsonb_build_object('produto', p_id)) then
+    raise exception 'FALHOU: catalogo_atual trouxe tag de produto inativo';
+  end if;
+  update public.produtos set ativo = true where id = p_id;
+  if not (select public.catalogo_atual(0) -> 'tags') @> jsonb_build_array(jsonb_build_object('produto', p_id)) then
+    raise exception 'FALHOU: catalogo_atual não trouxe as tags do produto';
+  end if;
+
+  -- 8) carrinho_status: anota só EPC válido e sem cadastro; atualiza o contato.
+  if public.carrinho_status('carrinho-teste', 82, '1.3.0',
+       array['AAAAAAAAAAAAAAAAAAAAAAAA', 'AAAAAAAAAAAAAAAAAAAAAAAA', 'invalido',
+             (select epc from public.tags where produto_id = p_id limit 1)]) <> 1 then
+    raise exception 'FALHOU: carrinho_status deveria anotar 1 EPC';
+  end if;
+  if not exists (select 1 from public.tags_desconhecidas where epc = 'AAAAAAAAAAAAAAAAAAAAAAAA' and carrinho_id = 'carrinho-teste') then
+    raise exception 'FALHOU: EPC desconhecido não foi anotado';
+  end if;
+  if not exists (select 1 from public.carrinhos where id = 'carrinho-teste' and ultimo_contato is not null
+                   and bateria = 82 and fw = '1.3.0') then
+    raise exception 'FALHOU: carrinho_status não atualizou o carrinho';
+  end if;
 end $$;
 
 rollback;

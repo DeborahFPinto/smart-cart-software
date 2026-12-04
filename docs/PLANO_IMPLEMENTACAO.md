@@ -201,26 +201,29 @@ Branch `fase-03-api-catalogo` · RF04 · depende de: 1
 **Objetivo:** a Edge Function `carrinho` respondendo `GET /catalogo` e `POST /status` exatamente como na seção 4.1.
 
 **Tarefas**
-- [ ] `supabase/functions/carrinho/index.ts` (entrada e saída HTTP) + `logica.ts` (validação e montagem das respostas,
-      **sem acesso à rede**, para poder testar).
-- [ ] `supabase/config.toml`: `verify_jwt = false` para `carrinho` e `asaas-webhook` (ajuste A2). Atualizar a seção 4.1
-      do `PLANO_SOFTWARE.md`.
-- [ ] Autenticação: SHA-256 do `x-carrinho-token` comparado com `carrinhos.token_hash`; errado ou ausente → `401`.
-- [ ] `GET /catalogo?versao=N`: `304` se `N` é a versão atual; senão a versão, os produtos **ativos** e as tags desses
+- [x] `supabase/functions/carrinho/index.ts` (entrada e saída HTTP) + `logica.ts` (validação e montagem das respostas,
+      **sem acesso à rede**, para poder testar). Catálogo e batimento são funções SQL (`catalogo_atual`,
+      `carrinho_status`, migration `…000006`), só para a chave secreta.
+- [x] `supabase/config.jsonc`: `verify_jwt = false` para `carrinho` (ajuste A2; a `asaas-webhook` entra na fase 6).
+      Seção 4.1 do `PLANO_SOFTWARE.md` atualizada.
+- [x] Autenticação: SHA-256 do `x-carrinho-token` comparado com `carrinhos.token_hash`; errado ou ausente → `401`.
+- [x] `GET /catalogo?versao=N`: `304` se `N` é a versão atual; senão a versão, os produtos **ativos** e as tags desses
       produtos (EPC em maiúsculas, preço em centavos).
-- [ ] `POST /status`: atualiza `ultimo_contato`, `bateria` e `fw` do carrinho; grava em `tags_desconhecidas` os EPCs que
+- [x] `POST /status`: atualiza `ultimo_contato`, `bateria` e `fw` do carrinho; grava em `tags_desconhecidas` os EPCs que
       não estão em `tags` (no máximo 50 por chamada; EPC inválido é ignorado).
-- [ ] Erros sempre `{"erro": "mensagem curta sem acento"}` com `400`/`401`/`404`/`405`.
-- [ ] Testes de `logica.ts` com `npx deno test`; job novo no `testes.yml`.
-- [ ] Deploy: `npx supabase functions deploy carrinho` (se pedir Docker, usar a opção `--use-api`).
-- [ ] `docs/API.md`: cada rota com um exemplo de `curl` e a resposta.
+- [x] Erros sempre `{"erro": "mensagem curta sem acento"}` com `400`/`401`/`404`/`405`.
+- [x] Testes de `logica.ts` com `npx deno test` (`supabase/functions/testes/`); job novo no `testes.yml`.
+- [x] Deploy: `npx supabase functions deploy carrinho --use-api` (sem Docker).
+- [x] `docs/API.md`: cada rota com um exemplo de `curl` e a resposta.
 
 **Pronto quando**
-- [ ] `curl` sem token ou com token errado → `401`.
-- [ ] `curl /catalogo?versao=0` → JSON com os produtos do seed; com a versão atual → `304`.
-- [ ] Alterar um preço no painel → a versão sobe e o `curl` seguinte traz o preço novo.
-- [ ] `curl -X POST /status` com um EPC desconhecido → ele aparece em `tags_desconhecidas`; `ultimo_contato` atualizado.
-- [ ] Testes do Deno passando no GitHub Actions.
+- [x] `curl` sem token ou com token errado → `401`.
+- [x] `curl /catalogo?versao=0` → JSON com os produtos do seed; com a versão atual → `304`.
+- [x] Alterar um preço no painel → a versão sobe e o `curl` seguinte traz o preço novo.
+- [x] `curl -X POST /status` com um EPC desconhecido → ele aparece em `tags_desconhecidas`; `ultimo_contato` atualizado.
+- [x] Testes do Deno passando no GitHub Actions.
+
+Os quatro primeiros itens são conferidos de uma vez por `python tools/testar_api_carrinho.py` (verde em 03/12/2026).
 
 ---
 
