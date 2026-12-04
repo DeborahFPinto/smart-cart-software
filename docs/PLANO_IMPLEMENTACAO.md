@@ -236,24 +236,27 @@ Branch `fase-04-catalogo-local` · RF04, RNF09 · depende de: 2
 `produtos.h` compilado.
 
 **Tarefas**
-- [ ] Instalar a ArduinoJson 7 (`arduino-cli lib install ArduinoJson`); nos testes do PC e no GitHub Actions, usar a
-      mesma versão (cabeçalho único).
-- [ ] `catalogo.h` (C++ puro, testável no PC): lê o JSON da rota `/catalogo`; guarda produtos (id, nome, preço) e tags
+- [x] ~~Instalar a ArduinoJson 7~~ → **trocada por um leitor de JSON em fluxo próprio** (no `catalogo.h`, ~200 linhas):
+      o JSON do catálogo cheio tem ~250 KB e a placa não tem PSRAM, então ele é lido um byte de cada vez direto do
+      arquivo, sem montar o documento na memória; e não entra dependência nova no firmware, nos testes nem no CI.
+- [x] `catalogo.h` (C++ puro, testável no PC): lê o JSON da rota `/catalogo`; guarda produtos (id, nome, preço) e tags
       (EPC em **12 bytes binários** + id do produto) em vetores ordenados; busca binária por EPC e por id.
-      Nomes passam pelo `foldAscii` (tira os acentos) ao carregar.
-- [ ] Limites com folga para o RNF09: 1000 produtos e 4000 tags (~100 KB). Medir o heap livre na placa e ajustar.
-- [ ] `carrinho.h` agrupa pelo **id do produto** (ajuste A5); tag sem produto continua aparecendo como "sem cadastro".
-- [ ] Na inicialização: monta a LittleFS (formata se estiver corrompida), lê `/catalogo.json`; se não houver ou estiver
-      inválido, usa o `produtos.h` de reserva. `tools/gerar_produtos_h.py` passa a aceitar o JSON da rota `/catalogo`.
-- [ ] Troca de catálogo com itens no carrinho: as linhas mantêm o id; nome e preço passam a vir do catálogo novo; produto
-      que sumiu aparece como "indisponivel".
-- [ ] Esquema de partição Huge APP (ajuste A6): `--fqbn esp32:esp32:esp32:PartitionScheme=huge_app` e a mesma opção no
-      menu da Arduino IDE; anotar no `CLAUDE.md`.
-- [ ] `test/catalogo_test.cpp`: JSON válido, inválido, vazio, 1000 produtos, EPC inexistente, troca de catálogo com o
-      carrinho cheio.
+      Nomes passam pelo `foldAscii` (agora em `texto.h`) ao carregar. Carga tudo-ou-nada: JSON inválido não apaga o catálogo atual.
+- [x] Limites com folga para o RNF09: 1000 produtos e 4000 tags (~101 KB medidos no teste). Medir o heap livre na placa e ajustar.
+- [x] `carrinho.h` agrupa pelo **id do produto** (ajuste A5); tag sem produto continua aparecendo como "sem cadastro".
+- [x] Na inicialização: monta a LittleFS (formata se estiver corrompida), lê `/catalogo.json`; se não houver ou estiver
+      inválido, usa o `produtos.h` de reserva (`catalogo_flash.h`). A reserva é o próprio JSON da rota `/catalogo` dentro
+      do `produtos.h`, lido pelo mesmo leitor; `tools/gerar_produtos_h.py` gera a partir de `catalogo_reserva.json`
+      (`--baixar` pega o catálogo atual da API) ou do `produtos.json` antigo.
+- [x] Troca de catálogo com itens no carrinho: as linhas mantêm o id; nome e preço passam a vir do catálogo novo; produto
+      que sumiu aparece como "indisponivel" (`aoTrocarCatalogo()` redesenha; quem troca é a fase 5).
+- [x] Esquema de partição Huge APP (ajuste A6): `--fqbn esp32:esp32:esp32:PartitionScheme=huge_app` e a mesma opção no
+      menu da Arduino IDE; anotar no `CLAUDE.md`. (`platformio.ini` também.)
+- [x] `test/catalogo_test.cpp`: JSON válido, inválido, vazio, 1000 produtos, EPC inexistente, troca de catálogo com o
+      carrinho cheio. No simulador: cenários 9 (catálogo da flash + troca) e 10 (arquivo estragado → reserva).
 
 **Pronto quando**
-- [ ] Testes do PC passam (inclusive o de 1000 produtos e 4000 tags).
+- [x] Testes do PC passam (inclusive o de 1000 produtos e 4000 tags).
 - [ ] Na placa, sem arquivo na flash, o carrinho funciona igual com o catálogo de reserva.
 - [ ] Heap livre anotado no `README.md` (com o catálogo cheio carregado).
 
