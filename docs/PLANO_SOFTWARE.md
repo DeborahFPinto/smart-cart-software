@@ -184,7 +184,7 @@ create table produtos (
   id            bigint generated always as identity primary key,
   sku           text unique not null,
   nome          text not null,              -- até 30 caracteres (cabe na tela)
-  preco         integer not null check (preco >= 0),   -- centavos
+  preco         integer not null check (preco >= 0),   -- centavos; REGRA: produto à venda custa no mínimo 500 (R$ 5,00, mínimo do PIX no Asaas)
   estoque       integer not null default 0,
   ativo         boolean not null default true,
   atualizado_em timestamptz not null default now()
