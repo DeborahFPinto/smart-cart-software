@@ -162,9 +162,10 @@ ESP32 é muito mais complicado e não traz ganho perceptível para o cliente.
 ## 4. Contrato entre as partes (definir na 1ª semana e não mudar sem avisar)
 
 ### 4.1 API do carrinho — Edge Function `carrinho`
-Base: `https://<projeto>.supabase.co/functions/v1/carrinho`. Todas as chamadas levam
-`Authorization: Bearer <anon key>` (exigido pelo Supabase) e `x-carrinho-token: <token deste carrinho>`.
-O token é conferido na tabela `carrinhos` (guardar só o hash).
+Base: `https://<projeto>.supabase.co/functions/v1/carrinho`. Todas as chamadas levam só
+`x-carrinho-token: <token deste carrinho>`: a função roda com `verify_jwt = false` (ajuste A2, fase 3), então o
+`Authorization: Bearer` não é necessário. O token é conferido na tabela `carrinhos` (o banco guarda só o SHA-256).
+Exemplos de `curl` e respostas reais: [`docs/API.md`](API.md).
 
 | Rota | Para quê | Corpo / resposta |
 |---|---|---|
@@ -174,7 +175,7 @@ O token é conferido na tabela `carrinhos` (guardar só o hash).
 | `GET /cobranca/{venda_id}` | Saber se já pagou (RF09) | `{"status": "aguardando" \| "pago" \| "cancelado" \| "expirado"}` |
 | `DELETE /cobranca/{venda_id}` | Cliente desistiu ou o carrinho mudou | `{"status": "cancelado"}` |
 
-Erros: `401` (token inválido), `400` (pedido mal formado), `409` (item sem preço / produto inativo), `502` (o Asaas falhou).
+Erros: `401` (token inválido), `400` (pedido mal formado), `404` (rota inexistente), `405` (método errado), `409` (item sem preço / produto inativo), `502` (o Asaas falhou).
 O corpo do erro é sempre `{"erro": "mensagem curta sem acento"}`, para o carrinho poder mostrar na tela.
 
 ### 4.2 Banco de dados (PostgreSQL / Supabase)

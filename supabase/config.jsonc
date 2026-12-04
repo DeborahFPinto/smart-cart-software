@@ -449,6 +449,14 @@
     }
   },
 
+  // Edge Functions. O carrinho se identifica só pelo cabeçalho x-carrinho-token, então o Supabase não deve exigir
+  // JWT (ajuste A2 do docs/PLANO_IMPLEMENTACAO.md). A asaas-webhook entra aqui na fase 6, também sem JWT.
+  "functions": {
+    "carrinho": {
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
