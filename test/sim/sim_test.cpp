@@ -33,6 +33,21 @@ static void simResponder(api::TipoResposta tipo, api::TipoPedido pedido = api::P
   snprintf(r.texto, sizeof r.texto, "%s", texto);
   simRespostas.push_back(r);
 }
+// Resposta de um pedido de cobrança (como a tarefa de rede devolve: status < 0 = sem resposta).
+static void simCobranca(api::TipoPedido pedido, int status, const char* situacao, const char* venda = "",
+                        int32_t valor = 0, const char* pix = "", const char* erro = "") {
+  api::Resposta r;
+  r.tipo = api::R_COBRANCA;
+  r.pedido = pedido;
+  r.ok = status >= 200 && status < 300;
+  r.status = status;
+  snprintf(r.situacao, sizeof r.situacao, "%s", situacao);
+  snprintf(r.venda, sizeof r.venda, "%s", venda);
+  r.valor = valor;
+  snprintf(r.pix, sizeof r.pix, "%s", pix);
+  snprintf(r.texto, sizeof r.texto, "%s", erro);
+  simRespostas.push_back(r);
+}
 static std::vector<api::Pedido> pedidosDe(api::TipoPedido t) {
   std::vector<api::Pedido> v;
   for (auto& p : simPedidos)
@@ -71,6 +86,11 @@ static bool bodyNow(const char* text) {
 }
 // RSSI recebido para um valor de cenário (dado a 15 dBm), com o módulo na potência configurada
 static int R(int rssi15) { return rssi15 + SIM_RSSI_OFFSET; }
+static std::vector<uint8_t> epcHex(const char* hex) {
+  std::vector<uint8_t> e(12);
+  catalogo::epcDoTexto(hex, e.data());
+  return e;
+}
 static std::string fmt(const char* f, ...) {
   char b[160];
   va_list ap;
@@ -287,6 +307,7 @@ int main(int argc, char** argv) {
 
     case 8: {  // interface de toque completa
       printf("== Cenário 8: interface de toque (+/-, remover com 'Sim', detalhe, finalizar, pagar) ==\n");
+      modoDemo = true;  // MODO_DEMO 1: "Simular pagamento" (o PIX de verdade está nos cenários 12 a 14)
       // As duas tags ficam no cesto (lidas sem parar) o tempo todo.
       sim.field = {{epcN(1), -60, 5000, 60000}, {epcN(2), -62, 6000, 60000}};
       // 1ª linha da lista (y 44..93) = a mais recente (tag 2). Com preços "R$ --" (70 px no shim): [-] x 266..310, [+] x 346..390.
@@ -506,6 +527,177 @@ int main(int argc, char** argv) {
           vezes++;
         expectTrue("a lista foi esvaziada depois da confirmação (a tag 1 entrou de novo)", vezes == 2);
       }
+      break;
+    }
+
+    case 12: {  // pagamento PIX (fase 7): caminho feliz
+      printf("== Cenário 12: Finalizar -> Pagar com PIX -> QR -> consulta a cada 3 s -> pago -> carrinho vazio ==\n");
+      const std::vector<uint8_t> leite1 = epcHex("E2004717D9706426E17E010C"), leite2 = epcHex("E2004717D9B06426E1820113"),
+                                 cafe = epcHex("E2004717DA306426E18A010B");
+      sim.field = {{leite1, -58, 3000, 120000}, {leite2, -60, 3500, 120000}, {cafe, -61, 4000, 120000}};
+      setup();
+      const uint32_t t0 = g_now;
+      simResponder(api::R_WIFI, api::P_CATALOGO, true, 0, "ip 10.0.0.2");
+      touchScript = {{t0 + 8000, 400, 280}, {t0 + 9000, 320, 280}};  // [Finalizar], [Pagar com PIX]
+      runUntil(t0 + 8500);
+      snap("pix_finalizar");
+      expectTrue("finalizar: total R$ 29,88 e botão Pagar com PIX (sem QR de demonstração)",
+                 bodyNow("R$ 29,88") && bodyNow("Pagar com PIX") && !bodyNow("Simular pagamento") &&
+                     !bodyNow("QR de demonstracao"));
+      runUntil(t0 + 9300);
+      snap("pix_gerando");
+      expectTrue("tela 'Gerando PIX...'", bodyNow("Gerando PIX..."));
+      auto cri = pedidosDe(api::P_COBRANCA_CRIAR);
+      const std::string corpo = cri.size() == 1 ? cri[0].corpo : "";
+      expectTrue("POST /cobranca com os itens agrupados (leite x2, café x1)",
+                 corpo.find("\"itens\":[{\"produto\":1,\"qtd\":2},{\"produto\":2,\"qtd\":1}]") != std::string::npos ||
+                     corpo.find("\"itens\":[{\"produto\":2,\"qtd\":1},{\"produto\":1,\"qtd\":2}]") != std::string::npos);
+      const std::string sessao = corpo.size() > 48 ? corpo.substr(11, 36) : "";
+      expectTrue("sessão é um UUID v4", sessao.size() == 36 && sessao[14] == '4' && sessao[8] == '-' &&
+                                            std::string("89ab").find(sessao[19]) != std::string::npos);
+      printf("  corpo: %s\n", corpo.c_str());
+      const char* pix = "00020101021226820014br.gov.bcb.pix2560pix.asaas.com/qr/cobv/00000000-0000-0000-0000-0000000000005204000053039865802BR5925SMARTCART6009CURITIBA62070503***6304ABCD";
+      simCobranca(api::P_COBRANCA_CRIAR, 200, "aguardando", "venda-1", 2988, pix);
+      runUntil(t0 + 9800);
+      snap("pix_qr");
+      expectTrue("QR com o valor do servidor e 'Aguardando pagamento...'",
+                 bodyNow("Pague com PIX") && bodyNow("R$ 29,88") && bodyNow("pagamento...") && bodyNow("Cancelar"));
+      expectTrue("QR desenhado com o código do PIX (>= 200 px)", lgfx::g_lastQr == pix && lgfx::g_lastQrW >= 200);
+      expectTrue("ainda não consultou", pedidosDe(api::P_COBRANCA_VER).empty());
+      runUntil(t0 + 12900);
+      auto ver = pedidosDe(api::P_COBRANCA_VER);
+      expectTrue("consulta o status em ~3 s", ver.size() == 1 && std::string(ver[0].venda) == "venda-1");
+      simCobranca(api::P_COBRANCA_VER, 200, "aguardando", "venda-1");
+      runUntil(t0 + 15700);
+      expectTrue("uma consulta de cada vez: a próxima só 3 s depois da resposta", pedidosDe(api::P_COBRANCA_VER).size() == 1);
+      runUntil(t0 + 16000);
+      expectTrue("segunda consulta", pedidosDe(api::P_COBRANCA_VER).size() == 2);
+      expectTrue("carrinho intacto enquanto aguarda", cart.unidades() == 3);
+      simCobranca(api::P_COBRANCA_VER, 200, "pago", "venda-1");
+      runUntil(t0 + 16300);
+      snap("pix_pago");
+      expectTrue("'Pagamento aprovado!'", bodyNow("Pagamento aprovado!"));
+      const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+      expectTrue("eco #PAGO com 3 unidades e o valor do servidor", ch.find("#PAGO,3,2988\n") != std::string::npos);
+      expectTrue("carrinho esvaziado", cart.unidades() == 0);
+      runUntil(t0 + 20500);
+      expectTrue("volta para a lista vazia (as tags pagas continuam no cesto e não voltam)", bodyNow("Carrinho vazio"));
+      expectTrue("sem consulta depois de pago", pedidosDe(api::P_COBRANCA_VER).size() == 2);
+      expectTrue("log do pagamento", ch.find("#LOG,PAGAMENTO,aguardando -> pago") != std::string::npos);
+      break;
+    }
+
+    case 13: {  // pagamento: cancelar no QR e carrinho mudando durante o pagamento
+      printf("== Cenário 13: Cancelar no QR (DELETE, carrinho intacto) e item saindo durante o QR ==\n");
+      const std::vector<uint8_t> leite = epcHex("E2004717D9706426E17E010C"), cafe = epcHex("E2004717DA306426E18A010B");
+      sim.field = {{leite, -58, 3000, 120000}, {cafe, -61, 4000, 18000}};  // o café sai do cesto em 18 s
+      setup();
+      const uint32_t t0 = g_now;
+      simResponder(api::R_WIFI, api::P_CATALOGO, true, 0, "ip 10.0.0.2");
+      touchScript = {{t0 + 6000, 400, 280},   // [Finalizar]
+                     {t0 + 6500, 320, 280},   // [Pagar com PIX]
+                     {t0 + 8000, 100, 280},   // [Cancelar] no QR
+                     {t0 + 10000, 400, 280},  // [Finalizar]
+                     {t0 + 10500, 320, 280}};  // [Pagar com PIX]
+      runUntil(t0 + 6800);
+      simCobranca(api::P_COBRANCA_CRIAR, 200, "aguardando", "venda-A", 2439, "PIX-A");
+      runUntil(t0 + 7500);
+      expectTrue("QR na tela", bodyNow("Pague com PIX"));
+      runUntil(t0 + 8300);
+      snap("pix_cancelando");
+      auto del = pedidosDe(api::P_COBRANCA_CANCELAR);
+      expectTrue("Cancelar -> DELETE da venda", del.size() == 1 && std::string(del[0].venda) == "venda-A");
+      expectTrue("tela 'Cancelando...'", bodyNow("Cancelando..."));
+      simCobranca(api::P_COBRANCA_CANCELAR, 200, "cancelado", "venda-A");
+      runUntil(t0 + 8800);
+      expectTrue("volta para a lista com o carrinho intacto", bodyNow("2 itens") && cart.unidades() == 2);
+      expectTrue("aviso 'Pagamento cancelado'", screenNow("Pagamento cancelado"));
+      runUntil(t0 + 10800);
+      auto cri = pedidosDe(api::P_COBRANCA_CRIAR);
+      expectTrue("nova finalização = sessão nova",
+                 cri.size() == 2 && std::string(cri[0].corpo).substr(0, 48) != std::string(cri[1].corpo).substr(0, 48));
+      simCobranca(api::P_COBRANCA_CRIAR, 200, "aguardando", "venda-B", 2439, "PIX-B");
+      for (uint32_t t = t0 + 13000; t < t0 + 25000; t += 3000) {  // responde as consultas: ainda aguardando
+        runUntil(t);
+        if (pedidosDe(api::P_COBRANCA_VER).size() > (size_t)0 && simRespostas.empty())
+          simCobranca(api::P_COBRANCA_VER, 200, "aguardando", "venda-B");
+        if (cart.unidades() < 2) break;
+      }
+      runUntil(t0 + 26000);  // o café sumiu em 18 s; 7 s depois sai do carrinho
+      snap("pix_carrinho_mudou");
+      del = pedidosDe(api::P_COBRANCA_CANCELAR);
+      expectTrue("item saiu durante o QR -> DELETE da venda B", del.size() == 2 && std::string(del[1].venda) == "venda-B");
+      simCobranca(api::P_COBRANCA_CANCELAR, 200, "cancelado", "venda-B");
+      runUntil(t0 + 26500);
+      expectTrue("volta para a lista com o aviso", bodyNow("1 item") && screenNow("Carrinho mudou"));
+      const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+      expectTrue("log do cancelamento", ch.find("#LOG,PAGAMENTO,cancelando -> ocioso") != std::string::npos);
+      break;
+    }
+
+    case 14: {  // pagamento: erros (sem Wi-Fi, timeout, 502, expirado, 409) e itens sem preço
+      printf("== Cenário 14: erros do pagamento: sem rede, tentar de novo (mesma sessão / sessão nova), expirado, 409 ==\n");
+      const std::vector<uint8_t> leite = epcHex("E2004717D9706426E17E010C");
+      sim.field = {{leite, -58, 3000, 120000}, {epcN(1), -60, 40000, 120000}};  // tag sem cadastro entra em 40 s
+      setup();
+      const uint32_t t0 = g_now;
+      touchScript = {{t0 + 5000, 400, 280},   // [Finalizar]
+                     {t0 + 5500, 320, 280},   // [Pagar com PIX] sem Wi-Fi
+                     {t0 + 7000, 350, 280},   // [Tentar de novo] (Wi-Fi já voltou)
+                     {t0 + 9000, 350, 280},   // [Tentar de novo] depois do timeout
+                     {t0 + 11000, 350, 280},  // [Tentar de novo] depois do 502
+                     {t0 + 17000, 350, 280},  // [Gerar outro PIX]
+                     {t0 + 19000, 350, 280},  // toque onde ficaria "Tentar de novo" (não existe no 409)
+                     {t0 + 20000, 100, 280},  // [< Voltar]
+                     {t0 + 49000, 400, 280},  // [Finalizar] com a tag sem cadastro
+                     {t0 + 49500, 320, 280}};  // [Pagar com PIX] bloqueado
+      runUntil(t0 + 5800);
+      snap("pix_sem_rede");
+      expectTrue("sem Wi-Fi: erro na hora, sem pedido na fila",
+                 bodyNow("Sem conexao") && bodyNow("Tentar de novo") && pedidosDe(api::P_COBRANCA_CRIAR).empty());
+      expectTrue("carrinho intacto", cart.unidades() == 1);
+      simResponder(api::R_WIFI, api::P_CATALOGO, true, 0, "ip 10.0.0.2");
+      runUntil(t0 + 7300);
+      auto cri = pedidosDe(api::P_COBRANCA_CRIAR);
+      expectTrue("Tentar de novo -> POST /cobranca", cri.size() == 1 && bodyNow("Gerando PIX..."));
+      simCobranca(api::P_COBRANCA_CRIAR, -11, "", "", 0, "", "read Timeout");
+      runUntil(t0 + 7800);
+      expectTrue("timeout -> 'Sem conexao'", bodyNow("Sem conexao") && bodyNow("Tentar de novo"));
+      runUntil(t0 + 9300);
+      cri = pedidosDe(api::P_COBRANCA_CRIAR);
+      expectTrue("depois de erro de rede: MESMA sessão (o servidor não duplica a venda)",
+                 cri.size() == 2 && std::string(cri[0].corpo) == std::string(cri[1].corpo));
+      simCobranca(api::P_COBRANCA_CRIAR, 502, "", "", 0, "", "falha ao criar cobranca no asaas");
+      runUntil(t0 + 9800);
+      snap("pix_502");
+      expectTrue("502 -> 'Falha ao gerar o PIX'", bodyNow("Falha ao gerar o PIX") && bodyNow("Tentar de novo"));
+      runUntil(t0 + 11300);
+      cri = pedidosDe(api::P_COBRANCA_CRIAR);
+      expectTrue("depois do 502: sessão NOVA", cri.size() == 3 && std::string(cri[1].corpo) != std::string(cri[2].corpo));
+      simCobranca(api::P_COBRANCA_CRIAR, 200, "aguardando", "venda-C", 549, "PIX-C");
+      runUntil(t0 + 14500);
+      simCobranca(api::P_COBRANCA_VER, 200, "expirado", "venda-C");
+      runUntil(t0 + 15000);
+      snap("pix_expirado");
+      expectTrue("expirado -> 'O PIX expirou' + 'Gerar outro PIX'", bodyNow("O PIX expirou") && bodyNow("Gerar outro PIX"));
+      runUntil(t0 + 17300);
+      cri = pedidosDe(api::P_COBRANCA_CRIAR);
+      expectTrue("Gerar outro PIX: sessão nova", cri.size() == 4 && std::string(cri[2].corpo) != std::string(cri[3].corpo));
+      simCobranca(api::P_COBRANCA_CRIAR, 409, "", "", 0, "", "produto indisponivel: Leite Integral 1L");
+      runUntil(t0 + 17800);
+      snap("pix_409");
+      expectTrue("409 -> mensagem do servidor, sem 'Tentar de novo'",
+                 bodyNow("Pagamento recusado") && bodyNow("produto indisponivel:") && bodyNow("Leite Integral 1L") &&
+                     !bodyNow("Tentar de novo"));
+      runUntil(t0 + 19500);
+      expectTrue("toque fora de botão não faz nada", pedidosDe(api::P_COBRANCA_CRIAR).size() == 4 && bodyNow("Pagamento recusado"));
+      runUntil(t0 + 20500);
+      expectTrue("Voltar -> lista com o carrinho intacto", bodyNow("1 item") && cart.unidades() == 1);
+      runUntil(t0 + 49300);
+      snap("pix_sem_preco");
+      expectTrue("item sem preço: aviso e botão desligado", bodyNow("sem preco para") && bodyNow("Pagar com PIX"));
+      runUntil(t0 + 50500);
+      expectTrue("Pagar com PIX desligado não cobra", pedidosDe(api::P_COBRANCA_CRIAR).size() == 4 && bodyNow("Sua compra"));
       break;
     }
   }

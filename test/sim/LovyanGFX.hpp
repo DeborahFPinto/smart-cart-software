@@ -105,6 +105,8 @@ inline std::vector<Op> g_visible;  // textos ainda visíveis (não cobertos por 
 inline int g_overflow = 0;
 inline std::string g_overflowText;  // o 1º texto que passou da borda (para o relatório)  // textos que (pela estimativa) passam da borda da tela
 inline int g_screenW = 480, g_screenH = 320;
+inline std::string g_lastQr;  // texto do último QR desenhado (o cenário confere o PIX)
+inline int g_lastQrW = 0;
 
 inline void lcdSnapshot(const char* path) {
   FILE* f = fopen(path, "w");
@@ -155,6 +157,8 @@ class LGFX_Device {
   void qrcode(const char* s, int x, int y, int w, uint8_t = 1) {
     Op o;
     o.kind = "qr"; o.x = x; o.y = y; o.w = w; o.h = w; o.s = s;
+    g_lastQr = s;
+    g_lastQrW = w;
     g_ops.push_back(o);
   }
   template <typename T>
