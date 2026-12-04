@@ -36,10 +36,20 @@ Regras:
 - Toda mudança no banco é uma **migration** em `supabase/migrations/` (nada de mexer em tabela pelo painel).
 
 ## Publicar na Vercel
-1. Na Vercel: *Add New → Project* → importar o repositório `smart-cart-software` (a dona do repositório precisa
-   autorizar o app da Vercel no GitHub).
-2. **Root Directory: `admin`**. O resto vem do `vercel.json` (build `npm run build`, saída `dist/admin/browser`).
-3. Deploy. A cada push na `main` a Vercel publica de novo; branches viram *previews*.
+**No ar:** https://smartcart-admin-sooty.vercel.app (projeto `smartcart-admin` na Vercel, conta do Felipe; publicado em
+03/12/2026 a partir da branch `fase-11-pwa-painel`).
+
+Publicar pelo terminal (não depende do GitHub):
+```bash
+cd admin
+npx vercel login            # 1ª vez nesta máquina
+npx vercel link --project smartcart-admin   # 1ª vez: cria a pasta .vercel/ (fora do git)
+npx vercel deploy --prod    # build na Vercel com o vercel.json (saída dist/admin/browser)
+```
+O `.vercelignore` impede de mandar `node_modules`, `dist` e `.angular`.
+
+Deploy automático a cada push na `main`: `npx vercel git connect` (ou *Settings → Git* no painel do projeto).
+Precisa que a dona do repositório (`DeborahFPinto`) autorize o app da Vercel no GitHub; até lá, publique pelo terminal.
 
 Não há variáveis de ambiente para cadastrar: a URL e a chave pública estão no `environment.ts`.
 No celular, abra a URL e use *Instalar app* / *Adicionar à tela inicial*.
