@@ -221,7 +221,7 @@ Branch `fase-03-api-catalogo` · RF04 · depende de: 1
 - [x] `curl /catalogo?versao=0` → JSON com os produtos do seed; com a versão atual → `304`.
 - [x] Alterar um preço no painel → a versão sobe e o `curl` seguinte traz o preço novo.
 - [x] `curl -X POST /status` com um EPC desconhecido → ele aparece em `tags_desconhecidas`; `ultimo_contato` atualizado.
-- [ ] Testes do Deno passando no GitHub Actions.
+- [x] Testes do Deno passando no GitHub Actions.
 
 Os quatro primeiros itens são conferidos de uma vez por `python tools/testar_api_carrinho.py` (verde em 03/12/2026).
 
