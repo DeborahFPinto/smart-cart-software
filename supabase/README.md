@@ -8,7 +8,8 @@ Contrato (tabelas e API): seção 4 do [`docs/PLANO_SOFTWARE.md`](../docs/PLANO_
 | `migrations/` | Todo o esquema do banco: tabelas, triggers, views, segurança. **Toda mudança no banco é uma migration nova** |
 | `seed.sql` | Dados de teste: 7 produtos fictícios e as 11 tags que temos (pode rodar mais de uma vez) |
 | `testes/regras.sql` | Confere as regras automáticas (versão do catálogo, baixa de estoque, restrições) e desfaz tudo no final |
-| `functions/` | Edge Functions (a partir da fase 3) |
+| `functions/carrinho/` | Edge Function que o carrinho chama (`/catalogo`, `/status`); exemplos em [`docs/API.md`](../docs/API.md) |
+| `functions/testes/` | Testes da lógica das funções (`npx deno test supabase/functions/testes/`) |
 | `config.jsonc` | Configuração do Supabase CLI (vale para o ambiente local; o projeto na nuvem é configurado no painel) |
 
 ## Primeira vez nesta máquina
@@ -32,6 +33,15 @@ Não criem nem alterem tabelas pelo painel do Supabase: o banco e o repositório
 npx supabase db query --remote --read-only "select * from produtos order by id"
 npx supabase db advisors --remote                     # avisos de segurança/desempenho do Supabase
 ```
+
+## Edge Functions
+```bash
+npx deno test supabase/functions/testes/                                         # testes (sem rede)
+npx supabase functions deploy carrinho --use-api --remote=inyfohkrnmkoxtohldil   # publica, sem Docker
+python tools/testar_api_carrinho.py                                              # testa a função publicada
+```
+A `carrinho` roda com `verify_jwt = false` (`config.jsonc`): quem autentica é ela mesma, pelo `x-carrinho-token`.
+Ela usa a chave secreta que o Supabase põe no ambiente da função (`SUPABASE_SECRET_KEYS`); não é preciso cadastrar nada.
 
 ## Cadastrar um carrinho
 ```bash
