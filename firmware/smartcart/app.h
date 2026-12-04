@@ -2,6 +2,16 @@
 // Faz parte do sketch smartcart.ino: os .h são incluídos em ordem por ele e compilados como um arquivo só.
 #pragma once
 
+#if __has_include(<esp_random.h>)
+#include <esp_random.h>  // esp_random(): número aleatório do hardware (no simulador vem do shim esp_system.h)
+#endif
+
+// Pagamento (fase 7): a máquina de estados e o modo de demonstração; o resto fica em "pagamento", mais abaixo.
+static uint32_t aleatorio() { return esp_random(); }
+static pagamento::Pagamento pag(aleatorio);
+// Sem rede não há como cobrar: sem segredos.h (USE_REDE 0) o carrinho fica no modo de demonstração.
+static bool modoDemo = MODO_DEMO || USE_REDE == 0;
+
 // ============================== produtos ====================================
 // Id do produto da tag no catálogo ativo, ou carrinho::SEM_PRODUTO se ela não está cadastrada.
 // O carrinho agrupa as tags pelo id do produto (ajuste A5): o id não muda quando o catálogo é trocado.
@@ -45,6 +55,13 @@ static void buildCartView(CartView& v) {
   v.moduloOk = moduleOk;
   v.potenciaDbm = powerDbm;
   v.wifi = USE_REDE ? (rede.wifi ? 1 : 0) : -1;
+  v.modoDemo = modoDemo;
+  v.pagEstado = pag.estado();
+  v.pagErro = pag.erro();
+  v.pagValor = pag.valor();
+  v.pagPix = pag.pix();
+  v.pagMsg = pag.mensagem();
+  v.pagTentar = pag.podeTentarDeNovo();
   v.totalCentavos = 0;
   v.semPreco = 0;
   v.unidades = 0;
@@ -136,6 +153,136 @@ static void uiTick(bool force) {
 #endif
 }
 
+// ================================ pagamento ==================================
+// Fase 7 (RF06, RF09, RF10): a máquina de estados (pagamento.h) decide; aqui só executamos o que ela pede
+// (pedido à API pela fila da rede, limpar o carrinho) e mostramos os avisos.
+static api::Pedido pedidoPag;  // estático: ~1,6 KB, fora da pilha do loop
+static const char* const NOME_ESTADO[] = {"ocioso", "criando", "aguardando", "cancelando", "pago", "expirado", "erro"};
+
+static void pagExecutar(pagamento::Acao a, int profundidade = 0);
+
+// Pedido de cobrança para a tarefa de rede. Sem Wi-Fi (ou fila cheia) falha na hora: a máquina recebe a mesma
+// resposta de "sem rede" que viria depois do timeout, e o cliente não fica esperando à toa.
+static void pagPedir(api::TipoPedido tipo, int profundidade) {
+  bool foi = false;
+#if USE_REDE
+  if (rede.wifi) foi = transporteEnviar(pedidoPag);
+#endif
+  if (foi) return;
+  LOG(PAGAMENTO, "sem rede: pedido %d nao foi", (int)tipo);
+  const uint32_t agora = millis();
+  pagamento::Acao a = pagamento::NADA;
+  if (tipo == api::P_COBRANCA_CRIAR) a = pag.respostaCriar(agora, -1, "", "", 0, "", "");
+  else if (tipo == api::P_COBRANCA_VER) a = pag.respostaConsulta(agora, pedidoPag.venda, -1, "");
+  else a = pag.respostaCancelar(agora, pedidoPag.venda, -1, "");
+  pagExecutar(a, profundidade + 1);
+}
+
+// Itens da cobrança: uma entrada por linha do carrinho que tem produto (linhas sem preço bloqueiam o botão antes).
+static int pagItens(api::ItemCobranca* itens, int max) {
+  int n = 0;
+  for (int i = 0; i < carrinho::MAX_LINHAS && n < max; i++) {
+    const carrinho::Linha& l = cart.linhas[i];
+    if (!l.usada || l.produto == carrinho::SEM_PRODUTO) continue;
+    itens[n].produto = l.produto;
+    itens[n].qtd = l.qtd > 99 ? 99 : l.qtd;
+    n++;
+  }
+  return n;
+}
+
+static void pagExecutar(pagamento::Acao a, int profundidade) {
+  if (profundidade > 3) return;  // cada passo muda de estado: nunca deveria chegar aqui
+  switch (a) {
+    case pagamento::CRIAR: {
+      static api::ItemCobranca itens[api::MAX_ITENS_COBRANCA];
+      const int n = pagItens(itens, api::MAX_ITENS_COBRANCA);
+      pedidoPag = api::Pedido();
+      pedidoPag.tipo = api::P_COBRANCA_CRIAR;
+      if (!api::corpoCobranca(pedidoPag.corpo, sizeof pedidoPag.corpo, pag.sessao(), itens, n)) {
+        pagExecutar(pag.respostaCriar(millis(), 400, "", "", 0, "", "Carrinho grande demais"), profundidade + 1);
+        return;
+      }
+      LOG(PAGAMENTO, "criar sessao %s, %d produto(s)", pag.sessao(), n);
+      pagPedir(api::P_COBRANCA_CRIAR, profundidade);
+      break;
+    }
+    case pagamento::CONSULTAR:
+    case pagamento::CANCELAR:
+      pedidoPag = api::Pedido();
+      pedidoPag.tipo = a == pagamento::CONSULTAR ? api::P_COBRANCA_VER : api::P_COBRANCA_CANCELAR;
+      snprintf(pedidoPag.venda, sizeof pedidoPag.venda, "%s", pag.venda());
+      if (a == pagamento::CANCELAR) LOG(PAGAMENTO, "cancelar venda %s", pag.venda());
+      pagPedir(pedidoPag.tipo, profundidade);
+      break;
+    case pagamento::LIMPAR_CARRINHO: {
+      buildCartView(cartView);
+      echo("#PAGO,%d,%ld\n", cartView.unidades, (long)pag.valor());
+      say("Pagamento aprovado: carrinho esvaziado\n");
+      LOG(PAGAMENTO, "pago: venda %s, %ld centavos", pag.venda(), (long)pag.valor());
+      cart.limpar();  // as tags pagas ficam ignoradas até sumirem (carrinho.h)
+      ledFlashGreen(600);
+      cartUiObrigado(millis() + pagamento::PAGO_TELA_MS);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+// Aviso na lista (no cabeçalho: cabe ~20 letras) quando o pagamento termina sem ser pago.
+static void pagAvisos() {
+  switch (pag.tomarMotivo()) {
+    case pagamento::M_CARRINHO_MUDOU:
+      cartUiToast("Carrinho mudou", K_ORANGE, millis() + 3500);
+      break;
+    case pagamento::M_CLIENTE:
+      cartUiToast("Pagamento cancelado", K_ORANGE, millis() + 2500);
+      break;
+    case pagamento::M_NAO_CANCELOU:
+      cartUiToast("Sem rede p/ cancelar", K_ORANGE, millis() + 3500);
+      break;
+    default:
+      break;
+  }
+}
+
+// Depois de cada evento: executa a ação, registra a troca de estado e atualiza a tela.
+static void pagDepois(pagamento::Acao a) {
+  static pagamento::Estado antes = pagamento::OCIOSO;
+  pagExecutar(a);
+  const pagamento::Estado agora = pag.estado();
+  if (agora != antes) {
+    if (agora == pagamento::ERRO) LOG(PAGAMENTO, "%s -> erro %d: %s", NOME_ESTADO[antes], (int)pag.erro(), pag.mensagem());
+    else LOG(PAGAMENTO, "%s -> %s", NOME_ESTADO[antes], NOME_ESTADO[agora]);
+    antes = agora;
+    pagAvisos();
+    uiTick(true);
+  }
+}
+
+// rede.h: resposta de um pedido de cobrança.
+static void aoResponderCobranca(const api::Resposta& r) {
+  const uint32_t agora = millis();
+  if (r.status < 0 || r.status >= 300) LOG(PAGAMENTO, "pedido %d: http %d %s", (int)r.pedido, r.status, r.texto);
+  switch (r.pedido) {
+    case api::P_COBRANCA_CRIAR:
+      pagDepois(pag.respostaCriar(agora, r.status, r.situacao, r.venda, r.valor, r.pix, r.texto));
+      break;
+    case api::P_COBRANCA_VER:
+      pagDepois(pag.respostaConsulta(agora, r.venda, r.status, r.situacao));
+      break;
+    case api::P_COBRANCA_CANCELAR:
+      pagDepois(pag.respostaCancelar(agora, r.venda, r.status, r.situacao));
+      break;
+    default:
+      break;
+  }
+}
+
+// loop(): consultas a cada 3 s, prazos e a volta da tela "Pagamento aprovado".
+static void pagamentoTick() { pagDepois(pag.tick(millis())); }
+
 // Linhas para o PC (tools/monitor_carrinho.py):
 //   #ADD,<EPC>,<RSSI>,<qtd>   #AUTO,<EPC da tag>,<ms sem leitura>,<qtd>   #QTD,<EPC da linha>,<qtd>   #DEL,<EPC da linha>
 static void onCartEvent(const carrinho::Evento& ev) {
@@ -184,6 +331,8 @@ static void onCartEvent(const carrinho::Evento& ev) {
     default:
       break;
   }
+  // carrinho congelado durante o pagamento: qualquer mudança cancela a cobrança (o PIX não vale mais para estes itens)
+  if (pag.estado() != pagamento::OCIOSO && pag.estado() != pagamento::PAGO) pagDepois(pag.carrinhoMudou(millis()));
   uiTick(true);
 }
 
@@ -200,7 +349,20 @@ static void onUiAction(const CartUiResultado& r) {
     case UA_REMOVER:
       onCartEvent(cart.removerLinha(r.idx));
       break;
-    case UA_PAGO: {
+    case UA_PAGAR:
+      pagDepois(pag.finalizar(now));
+      break;
+    case UA_PAG_CANCELAR:
+      pagDepois(pag.cancelar(now));
+      break;
+    case UA_PAG_TENTAR:
+      pagDepois(pag.tentarDeNovo(now));
+      break;
+    case UA_PAG_VOLTAR:
+      pagDepois(pag.voltar(now));
+      break;
+    case UA_PAGO: {  // MODO_DEMO: sem cobrança de verdade
+      if (!modoDemo) break;
       buildCartView(cartView);
       echo("#PAGO,%d,%ld\n", cartView.unidades, (long)cartView.totalCentavos);
       say("Pagamento confirmado (simulado): carrinho esvaziado\n");

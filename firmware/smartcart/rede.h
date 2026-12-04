@@ -16,6 +16,7 @@ static bool transporteEnviar(const api::Pedido& p);
 static bool transporteReceber(api::Resposta& r);
 
 static void aoTrocarCatalogo();  // app.h
+static void aoResponderCobranca(const api::Resposta& r);  // app.h (fase 7)
 
 static struct {
   bool wifi = false;          // conectado agora
@@ -107,6 +108,9 @@ static void tratarResposta(api::Resposta& r) {
       break;
     case api::R_LOG:
       LOG(REDE, "%s", r.texto);
+      break;
+    case api::R_COBRANCA:
+      aoResponderCobranca(r);
       break;
   }
 }
