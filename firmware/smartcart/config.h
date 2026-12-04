@@ -121,7 +121,12 @@
 #endif
 #endif
 #ifndef FW_VERSAO
-#define FW_VERSAO "0.5.0"   // vai no POST /status e aparece no admin
+#define FW_VERSAO "0.7.0"   // vai no POST /status e aparece no admin
+#endif
+// MODO_DEMO 1 = sem cobrança de verdade: a tela Finalizar mostra um QR de demonstração e o botão "Simular pagamento"
+// (o comportamento até a fase 6, útil para apresentar sem Wi-Fi). MODO_DEMO 0 = PIX real pela API (fase 7).
+#ifndef MODO_DEMO
+#define MODO_DEMO 0
 #endif
 #ifndef REDE_CATALOGO_MS
 #define REDE_CATALOGO_MS 300000  // RF04: pergunta se o catálogo mudou a cada 5 min (e ao ligar)

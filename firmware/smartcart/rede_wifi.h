@@ -26,14 +26,16 @@ static void transporteIniciar() {
 #if RFID_ON_UART0
   esp_log_level_set("*", ESP_LOG_NONE);  // logs do Wi-Fi iriam para a UART0, que é a linha do módulo
 #endif
-  filaPedidos = xQueueCreate(2, sizeof(api::Pedido));
+  filaPedidos = xQueueCreate(4, sizeof(api::Pedido));  // catálogo + status + até 2 de cobrança
   filaRespostas = xQueueCreate(8, sizeof(api::Resposta));
-  // 12 KB de pilha (TLS + leitura do catálogo); prioridade 1, como o loop; núcleo 0 (o loop roda no 1).
-  xTaskCreatePinnedToCore(tarefaRede, "rede", 12288, nullptr, 1, nullptr, 0);
+  // 16 KB de pilha (TLS + leitura do catálogo + respostas de ~700 bytes); prioridade 1, como o loop; núcleo 0.
+  xTaskCreatePinnedToCore(tarefaRede, "rede", 16384, nullptr, 1, nullptr, 0);
 }
 
+// Pedidos de cobrança passam na frente (o cliente está esperando na tela); catálogo e status vão para o fim.
 static bool transporteEnviar(const api::Pedido& p) {
-  return filaPedidos && xQueueSend(filaPedidos, &p, 0) == pdTRUE;
+  if (!filaPedidos) return false;
+  return (api::ehCobranca(p.tipo) ? xQueueSendToFront(filaPedidos, &p, 0) : xQueueSend(filaPedidos, &p, 0)) == pdTRUE;
 }
 
 static bool transporteReceber(api::Resposta& r) {
@@ -164,6 +166,44 @@ static void executarStatus(const char* corpo) {
   http.end();
 }
 
+// Cobrança PIX (fase 7): POST /cobranca, GET /cobranca/{id} ou DELETE /cobranca/{id}. Sempre responde com
+// R_COBRANCA (sucesso ou falha), para a máquina de estados do pagamento (pagamento.h) decidir.
+static void executarCobranca(const api::Pedido& p) {
+  static api::Resposta r;  // estático: ~700 bytes fora da pilha
+  r = api::Resposta();
+  r.tipo = api::R_COBRANCA;
+  r.pedido = p.tipo;
+  WiFiClientSecure cli;
+  HTTPClient http;
+  char caminho[64];
+  if (p.tipo == api::P_COBRANCA_CRIAR) snprintf(caminho, sizeof caminho, "/cobranca");
+  else snprintf(caminho, sizeof caminho, "/cobranca/%s", p.venda);
+  if (!abrir(http, cli, caminho)) {
+    r.status = -1;
+    snprintf(r.texto, sizeof r.texto, "url invalida");
+    return responder(r);
+  }
+  int status;
+  if (p.tipo == api::P_COBRANCA_CRIAR) {
+    http.setTimeout(20000);  // a função espera o Asaas criar a cobrança (até 10 s do lado dela)
+    http.addHeader("Content-Type", "application/json");
+    status = http.POST((uint8_t*)p.corpo, strlen(p.corpo));
+  } else if (p.tipo == api::P_COBRANCA_VER) {
+    status = http.GET();
+  } else {
+    status = http.sendRequest("DELETE");
+  }
+  r.status = status;
+  if (status > 0) {
+    api::lerCobranca(http.getString().c_str(), r);
+  } else {
+    snprintf(r.texto, sizeof r.texto, "%s", HTTPClient::errorToString(status).c_str());
+  }
+  http.end();
+  if (p.tipo != api::P_COBRANCA_CRIAR) snprintf(r.venda, sizeof r.venda, "%s", p.venda);  // GET/DELETE não trazem o id
+  responder(r);
+}
+
 static void avisarWifi(bool conectado, const char* fmt, ...) {
   api::Resposta r;
   r.tipo = api::R_WIFI;
@@ -209,6 +249,7 @@ static void tarefaRede(void*) {
     if (!garantirWifi()) continue;
     if (xQueueReceive(filaPedidos, &p, pdMS_TO_TICKS(1000)) != pdTRUE) continue;
     if (p.tipo == api::P_CATALOGO) executarCatalogo(p.versao);
-    else executarStatus(p.corpo);
+    else if (p.tipo == api::P_STATUS) executarStatus(p.corpo);
+    else executarCobranca(p);
   }
 }

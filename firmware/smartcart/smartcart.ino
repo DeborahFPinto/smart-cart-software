@@ -43,6 +43,7 @@
 #include "carrinho.h"
 #include "catalogo.h"
 #include "api.h"
+#include "pagamento.h"
 #include "produtos.h"
 
 #include "config.h"
@@ -128,6 +129,7 @@ void loop() {
 #endif
   pumpRx();
   redeTick();  // respostas da rede que já chegaram + pedidos que venceram (nunca espera)
+  pagamentoTick();  // consulta do PIX, prazos e a volta da tela "Pagamento aprovado"
 
   if (ledOffAt && (int32_t)(millis() - ledOffAt) >= 0) {
     ledWrite(false, false, false);

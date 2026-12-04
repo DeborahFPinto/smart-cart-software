@@ -117,6 +117,43 @@ int main() {
     CHECK(api::esperaReconexaoMs(5) == 32000 && api::esperaReconexaoMs(6) == 60000 && api::esperaReconexaoMs(100) == 60000);
   }
 
+  printf("6) cobrança: corpo do POST /cobranca e leitura das respostas\n");
+  {
+    char b[api::CORPO_MAX];
+    const api::ItemCobranca itens[] = {{7, 2}, {1, 1}};
+    CHECK(api::corpoCobranca(b, sizeof b, "9d3c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f", itens, 2) > 0);
+    CHECK(std::string(b) ==
+          "{\"sessao\":\"9d3c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f\",\"itens\":[{\"produto\":7,\"qtd\":2},{\"produto\":1,\"qtd\":1}]}");
+    api::ItemCobranca muitos[api::MAX_ITENS_COBRANCA];
+    for (int i = 0; i < api::MAX_ITENS_COBRANCA; i++) muitos[i] = {100000 + i, 99};
+    const size_t n = api::corpoCobranca(b, sizeof b, "9d3c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f", muitos, api::MAX_ITENS_COBRANCA);
+    CHECK(n > 0);
+    printf("   cobrança com 48 produtos: %u bytes (cabe em %u)\n", (unsigned)n, (unsigned)sizeof b);
+    char pequeno[60];
+    CHECK(api::corpoCobranca(pequeno, sizeof pequeno, "9d3c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f", itens, 2) == 0);
+
+    api::Resposta r;
+    api::lerCobranca("{\"venda_id\": \"e3c71581-e01d-4ac8-b3a9-9e13e88ca5dd\", \"valor\": 500, \"status\": \"aguardando\",\n"
+                     " \"pix_payload\": \"00020101021226820014br.gov.bcb.pix2560pix.asaas.com/qr/cobv/x6304ABCD\",\n"
+                     " \"expira_em\": \"2026-12-04T01:23:08.551+00:00\"}",
+                     r);
+    CHECK(std::string(r.venda) == "e3c71581-e01d-4ac8-b3a9-9e13e88ca5dd" && r.valor == 500);
+    CHECK(std::string(r.situacao) == "aguardando" && r.texto[0] == '\0');
+    CHECK(std::string(r.pix) == "00020101021226820014br.gov.bcb.pix2560pix.asaas.com/qr/cobv/x6304ABCD");
+    api::Resposta r2;
+    api::lerCobranca("{\"erro\":\"venda ja paga\",\"status\":\"pago\"}", r2);
+    CHECK(std::string(r2.texto) == "venda ja paga" && std::string(r2.situacao) == "pago" && r2.venda[0] == '\0');
+    api::Resposta r3;
+    api::lerCobranca("{\"erro\": \"valor minimo do pix: R$ 5,00\", \"minimo\": 500}", r3);
+    CHECK(std::string(r3.texto) == "valor minimo do pix: R$ 5,00" && r3.situacao[0] == '\0' && r3.valor == 0);
+    api::Resposta r4;
+    api::lerCobranca("{\"x\": \"status\", \"status\":\"expirado\"}", r4);  // "status" como valor não confunde
+    CHECK(std::string(r4.situacao) == "expirado");
+    api::Resposta r5;
+    api::lerCobranca("<html>502 Bad Gateway</html>", r5);  // não é JSON: tudo vazio
+    CHECK(r5.situacao[0] == '\0' && r5.texto[0] == '\0');
+  }
+
   printf("\n%s (%d falha(s))\n", falhas ? "REPROVADO" : "OK", falhas);
   return falhas ? 1 : 0;
 }

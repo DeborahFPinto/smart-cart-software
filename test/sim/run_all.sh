@@ -19,6 +19,7 @@ $CXX -std=c++17 -Wall -Wextra -I../../firmware/smartcart ../host_test.cpp -o "$O
 $CXX -std=c++17 -Wall -Wextra -I../../firmware/smartcart ../carrinho_test.cpp -o "$OUT/carrinho_test"
 $CXX -std=c++17 -Wall -Wextra -I../../firmware/smartcart ../catalogo_test.cpp -o "$OUT/catalogo_test"
 $CXX -std=c++17 -Wall -Wextra -I../../firmware/smartcart ../api_test.cpp -o "$OUT/api_test"
+$CXX -std=c++17 -Wall -Wextra -I../../firmware/smartcart ../pagamento_test.cpp -o "$OUT/pagamento_test"
 $CXX $FLAGS sim_test.cpp -o "$OUT/sim_uart0"
 $CXX $FLAGS -DRFID_RX_PIN=35 -DRFID_TX_PIN=22 sim_test.cpp -o "$OUT/sim_usb"
 rc=0
@@ -30,8 +31,10 @@ printf "%-6s " "cart"; tail -n 1 "$OUT/carrinho_test.log"
 printf "%-6s " "catal"; tail -n 1 "$OUT/catalogo_test.log"
 "$OUT/api_test" > "$OUT/api_test.log" 2>&1 || rc=1
 printf "%-6s " "api"; tail -n 1 "$OUT/api_test.log"
+"$OUT/pagamento_test" > "$OUT/pagamento_test.log" 2>&1 || rc=1
+printf "%-6s " "pagam"; tail -n 1 "$OUT/pagamento_test.log"
 for mode in uart0 usb; do
-  for n in 1 2 3 4 5 6 7 8 9 10 11; do
+  for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
     "$OUT/sim_$mode" $n "$OUT/$mode$n" > "$OUT/$mode.$n.log" 2>&1 || rc=1
     printf "%-6s " "$mode"; tail -n 1 "$OUT/$mode.$n.log"
   done

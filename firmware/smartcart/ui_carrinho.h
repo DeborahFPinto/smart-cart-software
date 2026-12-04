@@ -5,7 +5,9 @@
 //   LISTA      linhas "nome  [-] qtd [+]  preço" (a mais recente em cima), total, rolagem, [Finalizar]
 //   DETALHE    toque no nome/preço: preço unitário, quantidade, subtotal, código; [Voltar] [Remover item]
 //   CONFIRMA   "-" com quantidade 1 (ou "Remover item"): "Remover do carrinho?" [Cancelar] [Sim]
-//   FINALIZAR  total + QR de DEMONSTRAÇÃO (o PIX real virá do backend, RF06) [Voltar] [Simular pagamento]
+//   FINALIZAR  resumo da compra [Voltar] [Pagar com PIX] (com MODO_DEMO: QR de demonstração e [Simular pagamento])
+//   PAGAMENTO  segue a máquina de estados (pagamento.h): "Gerando PIX...", QR do PIX + valor do servidor [Cancelar],
+//              "Cancelando...", erro [Voltar] [Tentar de novo], PIX expirou [Voltar] [Gerar outro PIX]
 //   OBRIGADO   pagamento aprovado; volta sozinho para a LISTA (carrinho esvaziado, RF10)
 //   DIAG       a tela técnica (lcd_ui.h); aberta tocando no status do topo
 //
@@ -41,9 +43,18 @@ struct CartView {
   int32_t totalCentavos = 0;
   int semPreco = 0;  // unidades sem preço cadastrado (fora do total)
   uint32_t agora = 0;
+  // pagamento (pagamento.h)
+  bool modoDemo = false;  // MODO_DEMO: "Simular pagamento" no lugar do PIX
+  pagamento::Estado pagEstado = pagamento::OCIOSO;
+  pagamento::Erro pagErro = pagamento::E_NENHUM;
+  int32_t pagValor = 0;       // centavos, devolvido pelo servidor
+  const char* pagPix = "";   // copia e cola do PIX (vira o QR)
+  const char* pagMsg = "";   // mensagem do erro
+  bool pagTentar = false;     // mostra "Tentar de novo"
 };
 
-enum CartUiAcao { UA_NADA, UA_MAIS, UA_MENOS, UA_REMOVER, UA_PAGO, UA_DIAG };
+enum CartUiAcao { UA_NADA, UA_MAIS, UA_MENOS, UA_REMOVER, UA_PAGO, UA_DIAG, UA_PAGAR, UA_PAG_CANCELAR, UA_PAG_TENTAR,
+                  UA_PAG_VOLTAR };
 struct CartUiResultado {
   CartUiAcao acao = UA_NADA;
   int idx = -1;
@@ -62,7 +73,7 @@ static void cuBRL(int32_t c, char* out, size_t cap) {
 
 #if USE_LCD
 
-enum CuTela { T_LISTA, T_DETALHE, T_CONFIRMA, T_FINALIZAR, T_OBRIGADO, T_DIAG };
+enum CuTela { T_LISTA, T_DETALHE, T_CONFIRMA, T_FINALIZAR, T_PAGAMENTO, T_OBRIGADO, T_DIAG };
 
 // ------------------------------- cores (tema claro) --------------------------
 static const uint16_t K_BG = rgb565(243, 245, 247);
@@ -119,6 +130,7 @@ static const CuRet B_REMOVER_ITEM = {248, FOOT_Y + 10, 216, 60};
 static const CuRet B_CANCELAR = {16, FOOT_Y + 10, 200, 60};
 static const CuRet B_SIM = {232, FOOT_Y + 10, 232, 60};
 static const CuRet B_PAGAR = {180, FOOT_Y + 10, 284, 60};
+static const CuRet B_PAG_CANCELAR = {16, FOOT_Y + 10, 184, 60};  // embaixo da coluna da esquerda (o QR fica à direita)
 
 // ------------------------------- estado da tela ------------------------------
 static CuTela cuTela = T_LISTA;
@@ -413,18 +425,122 @@ static void cuTelaFinalizar(const CartView& v) {
       cuCaber(l, 260, FS9);
       cuTexto(16, HDR_H + 172, l, K_ORANGE, K_BG, FS9);
     }
-    // QR de demonstração (NÃO é um PIX: o código real virá do backend)
     tft.fillRoundRect(300, HDR_H + 6, 168, 168, 8, K_CARD);
-    char qr[64];
-    snprintf(qr, sizeof qr, "SMARTCART;DEMO;ITENS=%d;TOTAL=%ld.%02ld", v.unidades, (long)(v.totalCentavos / 100),
-             (long)(v.totalCentavos % 100));
-    tft.qrcode(qr, 308, HDR_H + 14, 152, 1);
-    cuTextoCentro(384, HDR_H + 178, "QR de demonstracao", K_SUB, K_BG, FS9);
+    if (v.modoDemo) {  // QR de demonstração (NÃO é um PIX)
+      char qr[64];
+      snprintf(qr, sizeof qr, "SMARTCART;DEMO;ITENS=%d;TOTAL=%ld.%02ld", v.unidades, (long)(v.totalCentavos / 100),
+               (long)(v.totalCentavos % 100));
+      tft.qrcode(qr, 308, HDR_H + 14, 152, 1);
+      cuTextoCentro(384, HDR_H + 178, "QR de demonstracao", K_SUB, K_BG, FS9);
+    } else if (v.semPreco) {
+      // sem preço não dá para cobrar (o cliente sairia com o item sem pagar): tire do carrinho para pagar
+      cuTextoCentro(384, HDR_H + 40, "Remova os itens", K_ORANGE, K_CARD, FS9);
+      cuTextoCentro(384, HDR_H + 62, "sem preco para", K_ORANGE, K_CARD, FS9);
+      cuTextoCentro(384, HDR_H + 84, "pagar com PIX", K_ORANGE, K_CARD, FS9);
+    } else {
+      cuTextoCentro(384, HDR_H + 44, "PIX", K_BRAND, K_CARD, FSB24);
+      cuTextoCentro(384, HDR_H + 104, "o QR aparece", K_SUB, K_CARD, FS9);
+      cuTextoCentro(384, HDR_H + 124, "na proxima tela", K_SUB, K_CARD, FS9);
+    }
   }
-  if (cuMudou(CK_FOOT, "F")) {
+  const bool bloqueado = !v.modoDemo && v.semPreco > 0;
+  snprintf(k, sizeof k, "F|%d|%d", v.modoDemo, bloqueado);
+  if (cuMudou(CK_FOOT, k)) {
     cuRodapeLimpo();
     cuBotao(B_VOLTAR, "< Voltar", K_SUB, 1);
-    cuBotao(B_PAGAR, "Simular pagamento", K_BRAND, 0);
+    cuBotao(B_PAGAR, v.modoDemo ? "Simular pagamento" : "Pagar com PIX", K_BRAND, bloqueado ? 2 : 0);
+  }
+}
+
+// Texto centrado em até duas linhas (quebra no espaço mais perto do meio); o que ainda não couber leva "..".
+static void cuDuasLinhas(int cx, int y, const char* s, uint16_t cor, uint16_t bg, const lgfx::IFont* f, int maxW) {
+  char a[96], b[96];
+  snprintf(a, sizeof a, "%s", s);
+  tft.setFont(f);
+  tft.setTextSize(1);
+  b[0] = '\0';
+  if (tft.textWidth(a) > maxW) {
+    const int n = (int)strlen(a);
+    int corte = -1;
+    for (int i = 0; i < n; i++)
+      if (a[i] == ' ' && (corte < 0 || abs(i - n / 2) < abs(corte - n / 2))) corte = i;
+    if (corte > 0) {
+      snprintf(b, sizeof b, "%s", a + corte + 1);
+      a[corte] = '\0';
+    }
+  }
+  cuCaber(a, maxW, f);
+  cuTextoCentro(cx, y, a, cor, bg, f);
+  if (b[0]) {
+    cuCaber(b, maxW, f);
+    cuTextoCentro(cx, y + cuAltura(f) + 6, b, cor, bg, f);
+  }
+}
+
+static uint32_t cuHash(const char* s) {
+  uint32_t h = 5381;
+  while (*s) h = h * 33 + (uint8_t)*s++;
+  return h;
+}
+
+// Tela do pagamento: o que aparece segue o estado da máquina (pagamento.h).
+static void cuTelaPagamento(const CartView& v) {
+  char k[160];
+  snprintf(k, sizeof k, "P|%d|%d|%ld|%d|%lu|%.80s", (int)v.pagEstado, (int)v.pagErro, (long)v.pagValor, v.pagTentar,
+           (unsigned long)cuHash(v.pagPix), v.pagMsg);
+  if (!cuMudou(CK_BODY, k)) return;
+  tft.fillRect(0, HDR_H, CU_W, 320 - HDR_H, K_BG);
+  const int cx = CU_W / 2;
+  char l[96];
+  switch (v.pagEstado) {
+    case pagamento::CRIANDO:
+      cuTextoCentro(cx, HDR_H + 56, "Gerando PIX...", K_TXT, K_BG, FSB18);
+      cuTextoCentro(cx, HDR_H + 104, "aguarde um instante", K_SUB, K_BG, FS12);
+      cuBotao(B_PAG_CANCELAR, "Cancelar", K_SUB, 1);
+      break;
+    case pagamento::AGUARDANDO: {
+      cuTexto(16, HDR_H + 10, "Pague com PIX", K_TXT, K_BG, FSB12);
+      cuTexto(16, HDR_H + 44, "Total", K_SUB, K_BG, FS12);
+      char valor[24];
+      cuBRL(v.pagValor, valor, sizeof valor);  // o valor que o SERVIDOR cobrou
+      cuCaber(valor, 188, FSB18);
+      cuTexto(16, HDR_H + 72, valor, K_BRAND, K_BG, FSB18);
+      cuTexto(16, HDR_H + 118, "Aguardando", K_TXT, K_BG, FS12);
+      cuTexto(16, HDR_H + 142, "pagamento...", K_TXT, K_BG, FS12);
+      cuTexto(16, HDR_H + 172, "Use o app do banco", K_SUB, K_BG, FS9);
+      // QR do PIX: 256 px (>= 200 px pedidos no plano); fundo branco com margem (zona de silêncio)
+      tft.fillRect(212, HDR_H + 4, 264, 264, K_WHITE);
+      tft.qrcode(v.pagPix, 216, HDR_H + 8, 256, 1);
+      cuBotao(B_PAG_CANCELAR, "Cancelar", K_RED, 1);
+      break;
+    }
+    case pagamento::CANCELANDO:
+      cuTextoCentro(cx, HDR_H + 80, "Cancelando...", K_TXT, K_BG, FSB18);
+      break;
+    case pagamento::EXPIRADO:
+      tft.fillRoundRect(16, HDR_H + 12, CU_W - 32, FOOT_Y - HDR_H - 24, 12, K_CARD);
+      cuTextoCentro(cx, HDR_H + 30, "O PIX expirou", K_ORANGE, K_CARD, FSB18);
+      cuTextoCentro(cx, HDR_H + 84, "Gere outro para pagar", K_TXT, K_CARD, FS12);
+      cuTextoCentro(cx, HDR_H + 122, "Seu carrinho continua igual", K_SUB, K_CARD, FS9);
+      cuBotao(B_CANCELAR, "< Voltar", K_SUB, 1);
+      cuBotao(B_SIM, "Gerar outro PIX", K_BRAND, 0);
+      break;
+    case pagamento::ERRO: {
+      tft.fillRoundRect(16, HDR_H + 12, CU_W - 32, FOOT_Y - HDR_H - 24, 12, K_CARD);
+      const char* titulo = v.pagErro == pagamento::E_REDE  ? "Sem conexao"
+                           : v.pagErro == pagamento::E_PIX ? "Falha ao gerar o PIX"
+                                                           : "Pagamento recusado";
+      cuTextoCentro(cx, HDR_H + 30, titulo, K_RED, K_CARD, FSB18);
+      if (v.pagErro == pagamento::E_REDE) snprintf(l, sizeof l, "Confira o Wi-Fi e tente de novo");
+      else foldAscii(v.pagMsg, l, sizeof l);  // a mensagem do servidor (já vem sem acento)
+      cuDuasLinhas(cx, HDR_H + 76, l, K_TXT, K_CARD, FS12, CU_W - 64);
+      cuTextoCentro(cx, HDR_H + 150, "Seu carrinho continua igual", K_SUB, K_CARD, FS9);
+      cuBotao(B_CANCELAR, "< Voltar", K_SUB, 1);
+      if (v.pagTentar) cuBotao(B_SIM, "Tentar de novo", K_BRAND, 0);
+      break;
+    }
+    default:
+      break;
   }
 }
 
@@ -475,6 +591,12 @@ void cartUiRender(const CartView& v) {
     if (!sel) cuIr(T_LISTA);  // a linha saiu do carrinho (ex.: remoção automática)
   }
   if (cuTela == T_FINALIZAR && v.n == 0) cuIr(T_LISTA);
+  // pagamento em andamento: a tela segue a máquina de estados (o diagnóstico continua acessível pelo topo)
+  if (v.pagEstado == pagamento::OCIOSO) {
+    if (cuTela == T_PAGAMENTO) cuIr(T_LISTA);
+  } else if (v.pagEstado != pagamento::PAGO && cuTela != T_DIAG) {
+    cuIr(T_PAGAMENTO);
+  }
   if (cuRolarParaDestaque) {
     cuRolarParaDestaque = false;
     for (int i = 0; i < v.n; i++)
@@ -495,6 +617,7 @@ void cartUiRender(const CartView& v) {
     case T_DETALHE: cuTelaDetalhe(v, *sel); break;
     case T_CONFIRMA: cuTelaConfirma(v, *sel); break;
     case T_FINALIZAR: cuTelaFinalizar(v); break;
+    case T_PAGAMENTO: cuTelaPagamento(v); break;
     case T_OBRIGADO: cuTelaObrigado(v); break;
     default: break;
   }
@@ -556,7 +679,16 @@ CartUiResultado cartUiToque(int x, int y, const CartView& v) {
       break;
     case T_FINALIZAR:
       if (B_VOLTAR.dentro(x, y)) cuIr(T_LISTA);
-      else if (B_PAGAR.dentro(x, y)) r.acao = UA_PAGO;
+      else if (B_PAGAR.dentro(x, y) && v.modoDemo) r.acao = UA_PAGO;
+      else if (B_PAGAR.dentro(x, y) && v.semPreco == 0) r.acao = UA_PAGAR;
+      break;
+    case T_PAGAMENTO:
+      if (v.pagEstado == pagamento::CRIANDO || v.pagEstado == pagamento::AGUARDANDO) {
+        if (B_PAG_CANCELAR.dentro(x, y)) r.acao = UA_PAG_CANCELAR;
+      } else if (v.pagEstado == pagamento::ERRO || v.pagEstado == pagamento::EXPIRADO) {
+        if (B_CANCELAR.dentro(x, y)) r.acao = UA_PAG_VOLTAR;
+        else if (B_SIM.dentro(x, y) && v.pagTentar) r.acao = UA_PAG_TENTAR;
+      }
       break;
     default:
       break;

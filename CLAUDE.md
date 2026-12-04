@@ -44,21 +44,21 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 - A porta USB do notebook já travou o CH340 / desligou a porta com o módulo a 26 dBm (alimentação no limite).
 - Para reiniciar o ESP pela USB: abra a porta com DTR = 0 e dê um pulso de RTS (1 → 0). Abrir a porta normalmente **não** reinicia.
 - Não há g++/gcc neste Windows. Use o zig (instalado via `pip install --user ziglang`), que traz um clang:
-  `CXX="python -m ziglang c++" TMPDIR="$TEMP/simtmp" bash test/sim/run_all.sh` (proto + carrinho + catálogo + api + 11 cenários x 2 modos).
+  `CXX="python -m ziglang c++" TMPDIR="$TEMP/simtmp" bash test/sim/run_all.sh` (proto + carrinho + catálogo + api + pagamento + 14 cenários x 2 modos).
 - Compilar para o ESP32 sem abrir a IDE (o arduino-cli vem dentro da Arduino IDE 2; core esp32 3.3.12 e LovyanGFX instalados):
   `"/c/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32:PartitionScheme=huge_app firmware/smartcart`
   (cerca de 2 min na primeira vez; use `--build-path` fixo para recompilar mais rápido.) Desde a fase 4 a partição é **Huge APP**
   (ajuste A6: a LittleFS do catálogo usa a partição "spiffs" de 1 MB); na Arduino IDE: *Partition Scheme* → "Huge APP (3MB No OTA/1MB SPIFFS)".
-  Em 03/12/2026: fase 4 = 490 KB de programa, 45 KB de RAM global; fase 5 (com Wi-Fi/HTTPS) = 1,25 MB (39%), 74 KB.
+  Em 03/12/2026: fase 4 = 490 KB de programa, 45 KB de RAM global; fase 5 (com Wi-Fi/HTTPS) = 1,25 MB (39%), 74 KB; fase 7 = 1,26 MB, 80 KB.
 
 ## Estrutura
 | Caminho | Papel |
 |---|---|
-| `firmware/smartcart/smartcart.ino` | Só `setup()`/`loop()`; inclui os módulos **nesta ordem** (um arquivo só na compilação): `yrm100_proto.h` → `carrinho.h` → `catalogo.h` → `api.h` → `produtos.h` → `config.h` → `lcd_ui.h` (inclui `texto.h`) → `ui_carrinho.h` → `estado.h` → `log.h` → `catalogo_flash.h` → `rede.h` → `rede_wifi.h` (só com `USE_REDE 1`) → `app.h` → `rfid.h` → `comandos_usb.h` → `diagnostico.h` |
+| `firmware/smartcart/smartcart.ino` | Só `setup()`/`loop()`; inclui os módulos **nesta ordem** (um arquivo só na compilação): `yrm100_proto.h` → `carrinho.h` → `catalogo.h` → `api.h` → `pagamento.h` → `produtos.h` → `config.h` → `lcd_ui.h` (inclui `texto.h`) → `ui_carrinho.h` → `estado.h` → `log.h` → `catalogo_flash.h` → `rede.h` → `rede_wifi.h` (só com `USE_REDE 1`) → `app.h` → `rfid.h` → `comandos_usb.h` → `diagnostico.h` |
 | `firmware/smartcart/config.h` | Todos os `#define` de configuração (dentro de `#ifndef`; o simulador sobrescreve com `-D`) |
 | `firmware/smartcart/estado.h` | Variáveis globais: estado do módulo, estatísticas, tabela de tags do diagnóstico, `cart` |
 | `firmware/smartcart/log.h` | `say`/`usb`/`echo`/`LOG` e LED |
-| `firmware/smartcart/app.h` | Nome/preço das linhas (catálogo ativo), montagem de `CartView`/diagnóstico, `uiTick`, eventos do carrinho, toque |
+| `firmware/smartcart/app.h` | Nome/preço das linhas (catálogo ativo), montagem de `CartView`/diagnóstico, `uiTick`, eventos do carrinho, toque, e a cola do pagamento (`pag`, pedidos de cobrança; sem Wi-Fi falha na hora) |
 | `firmware/smartcart/rfid.h` | Envio/recepção, comandos do módulo, detecção do baud, inventário, presença das tags |
 | `firmware/smartcart/comandos_usb.h`, `diagnostico.h` | Comandos de texto (só modo bancada/UART2); motivo do reset e sonda do touch |
 | `firmware/smartcart/yrm100_proto.h` | Protocolo YRM100 (C++ puro, testado no PC) |
@@ -66,10 +66,11 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 | `firmware/smartcart/texto.h` | `foldAscii` (tira acentos; C++ puro), usado pelo log da tela e pelos nomes do catálogo |
 | `firmware/smartcart/catalogo_flash.h` | `catalogoAtivo`: carrega `/catalogo.json` da LittleFS ou a reserva (`produtos.h`); `logCatalogo()` manda `#LOG,CATALOGO` (com heap livre) no `announceReady` |
 | `firmware/smartcart/api.h` | Rede sem Wi-Fi (C++ puro): `Pedido`/`Resposta` (filas loop ↔ tarefa), agenda `Periodico`, `EpcsDesconhecidos`, corpo do `/status`, erro da API, espera da reconexão |
+| `firmware/smartcart/pagamento.h` | Pagamento PIX (C++ puro, fase 7): máquina de estados `OCIOSO/CRIANDO/AGUARDANDO/CANCELANDO/PAGO/EXPIRADO/ERRO`, sessão UUID v4; devolve a ação (criar/consultar/cancelar/limpar), quem executa é o `app.h`. `MODO_DEMO 1` = "Simular pagamento" |
 | `firmware/smartcart/rede.h` | Lado do `loop`: pede catálogo/status a cada 5 min, trata as respostas (troca o catálogo, ícone de Wi-Fi), `redeTagDesconhecida`, linha do diagnóstico. Transporte: `USE_REDE` 1 = `rede_wifi.h`, 2 = simulador, 0 = nenhum |
-| `firmware/smartcart/rede_wifi.h` | Tarefa FreeRTOS no **núcleo 0**: Wi-Fi (reconexão 1→60 s), HTTPS (`setInsecure` até a fase 8, timeout 8 s), baixa e valida o catálogo (`/catalogo.tmp` → `/catalogo.json`). Não escreve na tela/serial: log vira `R_LOG` |
+| `firmware/smartcart/rede_wifi.h` | Tarefa FreeRTOS no **núcleo 0**: Wi-Fi (reconexão 1→60 s), HTTPS (`setInsecure` até a fase 8, timeout 8 s), baixa e valida o catálogo (`/catalogo.tmp` → `/catalogo.json`); cobrança `POST`/`GET`/`DELETE /cobranca` (fase 7, vai na frente da fila). Não escreve na tela/serial: log vira `R_LOG` |
 | `firmware/smartcart/carrinho.h` | Lógica do carrinho (C++ puro): 1 leitura adiciona, agrupa pelo id do produto, remoção automática por ausência (`CART_AUSENCIA_MS`), +/- manual |
-| `firmware/smartcart/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, obrigado); só redesenha o que mudou |
+| `firmware/smartcart/ui_carrinho.h` | Telas de toque (lista com [-] qtd [+], detalhe, "Remover do carrinho?", finalizar, pagamento PIX, obrigado); só redesenha o que mudou |
 | `firmware/smartcart/lcd_ui.h` | Configuração da LovyanGFX + tela de diagnóstico (leituras brutas, RSSI, log) |
 | `firmware/smartcart/experimento_alcance.h` | Diagnóstico de alcance (só entra com `RFID_EXPERIMENTO` 1 ou 2); no PC: `tools/experimento_alcance.py` |
 | `firmware/smartcart/produtos.h` | Catálogo de **reserva** (JSON da rota `/catalogo` como texto), **GERADO** por `tools/gerar_produtos_h.py` a partir de `catalogo_reserva.json` (`--baixar` pega o atual da API); não editar à mão |
@@ -108,7 +109,7 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
 - O contrato da API está na seção 4 do plano; se ele mudar, atualizar o plano também.
 
 ## Regras do código
-- `carrinho.h`, `catalogo.h`, `api.h`, `texto.h` e `yrm100_proto.h` não podem depender do Arduino (são compilados no PC).
+- `carrinho.h`, `catalogo.h`, `api.h`, `pagamento.h`, `texto.h` e `yrm100_proto.h` não podem depender do Arduino (são compilados no PC).
 - A tarefa de rede (núcleo 0) nunca chama `say`/`echo`/`LOG` nem mexe em `catalogoAtivo`/tela: tudo passa pelas filas (`api::Resposta`).
 - Arduino IDE gera protótipos automáticos: tipos usados em assinaturas precisam ser declarados **antes da 1ª função** do `.ino`.
 - As fontes da tela (FreeSans e Font2/Font4) só têm ASCII: textos de tela **sem acento** (o log passa por `foldAscii`).
