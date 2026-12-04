@@ -94,7 +94,41 @@ begin
     raise exception 'FALHOU: carrinho_status não atualizou o carrinho';
   end if;
 
-  -- 9) associar_tag: grava a tag, tira de tags_desconhecidas e sobe a versão do catálogo; repetida dá erro.
+  -- 9) criar_venda: total com o preço do banco; mesma sessão devolve a mesma venda; inativo/repetido recusado.
+  declare
+    s uuid := gen_random_uuid();
+    r1 jsonb; r2 jsonb; preco integer;
+  begin
+    select p.preco into preco from public.produtos p where p.id = p_id;
+    r1 := public.criar_venda(s, 'carrinho-teste', jsonb_build_array(jsonb_build_object('produto', p_id, 'qtd', 3)));
+    if not (r1 ->> 'nova')::boolean or (r1 -> 'venda' ->> 'total')::int <> 3 * preco then
+      raise exception 'FALHOU: criar_venda deveria criar a venda com total %: %', 3 * preco, r1;
+    end if;
+    if (select count(*) from public.venda_itens where venda_id = (r1 -> 'venda' ->> 'id')::uuid and qtd = 3 and preco_unit = preco) <> 1 then
+      raise exception 'FALHOU: criar_venda não gravou o item com o preço do banco';
+    end if;
+    r2 := public.criar_venda(s, 'carrinho-teste', jsonb_build_array(jsonb_build_object('produto', p_id, 'qtd', 1)));
+    if (r2 ->> 'nova')::boolean or r2 -> 'venda' ->> 'id' <> r1 -> 'venda' ->> 'id' then
+      raise exception 'FALHOU: mesma sessão criou outra venda';
+    end if;
+
+    update public.produtos set ativo = false where id = p_id;
+    begin
+      perform public.criar_venda(gen_random_uuid(), 'carrinho-teste', jsonb_build_array(jsonb_build_object('produto', p_id, 'qtd', 1)));
+      raise exception 'FALHOU: criar_venda aceitou produto inativo';
+    exception when sqlstate 'SC409' then null;
+    end;
+    update public.produtos set ativo = true where id = p_id;
+
+    begin
+      perform public.criar_venda(gen_random_uuid(), 'carrinho-teste',
+        jsonb_build_array(jsonb_build_object('produto', p_id, 'qtd', 1), jsonb_build_object('produto', p_id, 'qtd', 2)));
+      raise exception 'FALHOU: criar_venda aceitou produto repetido';
+    exception when sqlstate 'SC400' then null;
+    end;
+  end;
+
+  -- 10) associar_tag: grava a tag, tira de tags_desconhecidas e sobe a versão do catálogo; repetida dá erro.
   select versao into v0 from public.catalogo;
   perform public.associar_tag('aaaaaaaaaaaaaaaaaaaaaaaa', p_id);
   if not exists (select 1 from public.tags where epc = 'AAAAAAAAAAAAAAAAAAAAAAAA' and produto_id = p_id) then
