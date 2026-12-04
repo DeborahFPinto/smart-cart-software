@@ -9,3 +9,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Protocolo, carrinho e simulador (16 cenários)
         run: bash test/sim/run_all.sh
+  funcoes-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Testes da lógica das Edge Functions
+        run: deno test supabase/functions/testes/
+      - name: Checagem de tipos das Edge Functions
+        run: deno check supabase/functions/carrinho/index.ts
