@@ -319,6 +319,62 @@ int main(int argc, char** argv) {
       expectTrue("eco #T (toque)", ch.find("#T,368,68\n") != std::string::npos);
       break;
     }
+
+    case 9: {  // catálogo da flash (LittleFS) + troca de catálogo com o carrinho cheio
+      printf("== Cenário 9: /catalogo.json na flash; tags 1 e 4 = mesmo produto; troca de catálogo ==\n");
+      simfs::arquivos()["/catalogo.json"] =
+          "{\"versao\": 21, \"produtos\": [{\"id\": 42, \"nome\": \"Feijão Carioca 1kg\", \"preco\": 849},\n"
+          "  {\"id\": 43, \"nome\": \"Arroz Branco 5kg\", \"preco\": 2790}],\n"
+          " \"tags\": [{\"epc\": \"E20000000000000000000001\", \"produto\": 42},\n"
+          "  {\"epc\": \"E20000000000000000000004\", \"produto\": 42}, {\"epc\": \"E20000000000000000000003\", \"produto\": 43}]}";
+      sim.field = {{epcN(1), -60, 5000, 60000}, {epcN(4), -62, 6000, 60000}, {epcN(3), -64, 7000, 60000}};
+      setup();
+      expect("catálogo veio da flash", "Catalogo (flash): versao 21, 2 produtos, 3 tags\n");
+      runUntil(9000);
+      snap("catalogo_flash");
+      expect("feijão adicionado com nome sem acento e preço", "[+] Feijao Carioca 1kg  R$ 8,49");
+      expect("2ª tag do feijão agrupa na mesma linha", "[+] Feijao Carioca 1kg  qtd 2");
+      expect("arroz adicionado", "[+] Arroz Branco 5kg  R$ 27,90");
+      expectTrue("tela: 2 linhas, 3 itens, total R$ 44,88",
+                 bodyNow("Feijao Carioc") && bodyNow("Arroz Branco") && bodyNow("3 itens") && bodyNow("R$ 44,88"));
+      {
+        const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+        expectTrue("eco #ADD com qtd 2", ch.find(fmt("#ADD,E20000000000000000000004,%d,2\n", R(-62))) != std::string::npos);
+        expectTrue("log #LOG,CATALOGO da flash", ch.find("#LOG,CATALOGO,flash: versao 21, 2 produtos, 3 tags,") != std::string::npos);
+      }
+      // catálogo novo (como a fase 5 fará depois de baixar): feijão mais caro, arroz desativado
+      expectTrue("catálogo novo carregado",
+                 catalogoAtivo.carregarTexto("{\"versao\":22,\"produtos\":[{\"id\":42,\"nome\":\"Feijao Carioca 1kg\",\"preco\":999}],"
+                                             "\"tags\":[{\"epc\":\"E20000000000000000000001\",\"produto\":42},"
+                                             "{\"epc\":\"E20000000000000000000004\",\"produto\":42}]}"));
+      aoTrocarCatalogo();
+      runUntil(10000);
+      snap("catalogo_trocado");
+      expectTrue("tela: preço novo do feijão (total R$ 19,98) e arroz 'Indisponivel'",
+                 bodyNow("Feijao Carioc") && bodyNow("Indisponivel") && bodyNow("R$ 19,98") && !bodyNow("Arroz"));
+      expectTrue("o carrinho não perdeu itens com a troca", bodyNow("3 itens"));
+      break;
+    }
+
+    case 10: {  // catálogo da flash estragado -> catálogo de reserva (produtos.h)
+      printf("== Cenário 10: /catalogo.json cortado -> catálogo de reserva com as tags reais ==\n");
+      simfs::arquivos()["/catalogo.json"] = "{\"versao\": 30, \"produtos\": [{\"id\": 1, \"nome\": \"Lei";
+      std::vector<uint8_t> leite(12);
+      catalogo::epcDoTexto("E2004717D9706426E17E010C", leite.data());
+      sim.field = {{leite, -60, 5000, 60000}, {epcN(2), -62, 6000, 60000}};
+      setup();
+      expect("usou a reserva e disse por quê", "Catalogo (reserva): versao ");
+      expect("motivo: json cortado", " - json cortado\n");
+      runUntil(8000);
+      snap("catalogo_reserva");
+      expect("tag real com nome e preço da reserva", "[+] Leite Integral 1L  R$ 5,49");
+      expect("tag fora do catálogo continua 'Tag ...'", "[+] Tag 000002  R$ --");
+      expectTrue("tela mostra o leite", bodyNow("Leite Integral") && bodyNow("2 itens"));
+      const std::string& ch = RFID_ON_UART0 ? g_linkTx : g_out;
+      expectTrue("log #LOG,CATALOGO da reserva", ch.find("#LOG,CATALOGO,reserva: versao ") != std::string::npos &&
+                                                     ch.find(" - json cortado\n") != std::string::npos);
+      break;
+    }
   }
 
   // Verificações gerais (todos os cenários)
