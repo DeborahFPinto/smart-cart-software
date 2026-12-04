@@ -68,7 +68,7 @@ contrato (seção 4). Assim, cada um consegue trabalhar sem esperar o outro.
 | Funções do backend | **Supabase Edge Functions** (TypeScript/Deno) | Guardam a chave do Asaas longe do carrinho e do navegador; recebem o webhook |
 | Pagamento | **Asaas** (conta de **produção**, decisão de 03/12/2026) | Gera a cobrança PIX com QR dinâmico e avisa por webhook quando foi paga |
 | PWA admin | **Angular + Angular Material + supabase-js + `@angular/pwa`**, hospedado na **VPS do Felipe** (Nginx + HTTPS; era Vercel, trocado em 03/12/2026) | Decisão do grupo (26/11/2026). Componentes prontos (tabelas, formulários, diálogos), PWA gerado por um comando, estrutura organizada, deploy automático pelo GitHub |
-| Firmware | Arduino (core esp32 3.x) + LovyanGFX (já usados) + **ArduinoJson 7**, **LittleFS**, `HTTPClient`/`WiFiClientSecure` | Tudo já vem no core ou é uma biblioteca só |
+| Firmware | Arduino (core esp32 3.x) + LovyanGFX (já usados) + **LittleFS**, `HTTPClient`/`WiFiClientSecure`; JSON do catálogo com leitor em fluxo próprio (`catalogo.h`, fase 4: sem ArduinoJson, por causa da RAM) | Tudo já vem no core |
 
 **Por que não o Firebase:** no plano gratuito (Spark), as Cloud Functions não estão disponíveis; precisaria do plano
 Blaze (pago por uso, com cartão cadastrado). Sem funções, a chave do Asaas teria que ficar no carrinho ou no navegador,

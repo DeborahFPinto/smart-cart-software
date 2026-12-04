@@ -13,6 +13,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "texto.h"
+
 #ifndef USE_LCD
 #define USE_LCD 1
 #endif
@@ -203,41 +205,7 @@ static void textRight(int xr, int y, const char* s, uint16_t fg, uint16_t bg, co
 static char logLines[LOG_LINES][LOG_CHARS + 1];
 static int logCount = 0;
 
-// Converte UTF-8 para ASCII (as fontes embutidas não têm acentos).
-static void foldAscii(const char* in, char* out, size_t cap) {
-  size_t o = 0;
-  for (size_t i = 0; in[i] && o + 1 < cap;) {
-    const uint8_t c = (uint8_t)in[i];
-    if (c < 0x80) {
-      out[o++] = (char)c;
-      i++;
-    } else if (c == 0xC3 && in[i + 1]) {
-      const uint8_t d = (uint8_t)in[i + 1];
-      char r = '?';
-      switch (d) {
-        case 0xA0: case 0xA1: case 0xA2: case 0xA3: r = 'a'; break;
-        case 0xA9: case 0xAA: r = 'e'; break;
-        case 0xAD: r = 'i'; break;
-        case 0xB3: case 0xB4: case 0xB5: r = 'o'; break;
-        case 0xBA: r = 'u'; break;
-        case 0xA7: r = 'c'; break;
-        case 0x80: case 0x81: case 0x82: case 0x83: r = 'A'; break;
-        case 0x89: case 0x8A: r = 'E'; break;
-        case 0x8D: r = 'I'; break;
-        case 0x93: case 0x94: case 0x95: r = 'O'; break;
-        case 0x9A: r = 'U'; break;
-        case 0x87: r = 'C'; break;
-      }
-      out[o++] = r;
-      i += 2;
-    } else {  // outro caractere multibyte: pula a sequência inteira
-      size_t n = (c >= 0xF0) ? 4 : (c >= 0xE0) ? 3 : 2;
-      i += n;
-      out[o++] = '-';
-    }
-  }
-  out[o] = '\0';
-}
+// foldAscii (UTF-8 -> ASCII, sem acentos) está em texto.h: as fontes embutidas não têm acentos.
 
 void uiLog(const char* msg) {
   char folded[320];
