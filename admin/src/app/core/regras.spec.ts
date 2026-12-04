@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carrinhoOnline, nivelEstoque } from './regras';
+import { carrinhoOnline, erroDoPreco, nivelEstoque } from './regras';
 
 describe('carrinho online', () => {
   const agora = new Date('2026-12-03T12:00:00Z');
@@ -11,6 +11,16 @@ describe('carrinho online', () => {
     expect(carrinhoOnline('2026-12-03T11:50:00Z', agora)).toBe(false);
     expect(carrinhoOnline('2026-12-02T12:00:00Z', agora)).toBe(false);
     expect(carrinhoOnline(null, agora)).toBe(false);
+  });
+});
+
+describe('preço mínimo', () => {
+  it('R$ 5,00 ou mais passa; abaixo ou inválido não', () => {
+    expect(erroDoPreco(500)).toBe(null);
+    expect(erroDoPreco(549)).toBe(null);
+    expect(erroDoPreco(499)).toBe('minimo');
+    expect(erroDoPreco(0)).toBe('minimo');
+    expect(erroDoPreco(null)).toBe('formato');
   });
 });
 

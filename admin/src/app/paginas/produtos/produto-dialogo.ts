@@ -13,11 +13,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { mensagemDeErro } from '../../core/erros';
 import { campoParaCentavos, centavosParaCampo } from '../../core/formato';
+import { erroDoPreco } from '../../core/regras';
 import { Produto } from '../../core/tipos';
 import { ProdutosService } from './produtos.service';
 
 function precoValido(c: AbstractControl<string>): ValidationErrors | null {
-  return campoParaCentavos(c.value) === null ? { preco: true } : null;
+  const erro = erroDoPreco(campoParaCentavos(c.value));
+  return erro ? { [erro]: true } : null;
 }
 
 /** Criar (data = null) ou editar um produto. Fecha com true se salvou. */
@@ -60,7 +62,7 @@ function precoValido(c: AbstractControl<string>): ValidationErrors | null {
             <span matTextPrefix>R$&nbsp;</span>
             <input matInput formControlName="preco" inputmode="decimal" placeholder="0,00" />
             @if (form.controls.preco.invalid) {
-              <mat-error>Ex.: 5,49</mat-error>
+              <mat-error>{{ form.controls.preco.hasError('minimo') ? 'Mínimo R$ 5,00 (limite do PIX).' : 'Ex.: 5,49' }}</mat-error>
             }
           </mat-form-field>
           <mat-form-field appearance="outline">

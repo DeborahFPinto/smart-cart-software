@@ -5,6 +5,14 @@ import { StatusVenda } from './tipos';
 export const ONLINE_MS = 10 * 60 * 1000;
 /** Estoque igual ou abaixo disto aparece destacado em Produtos. */
 export const ESTOQUE_BAIXO = 5;
+/** Preço mínimo de produto (centavos): o Asaas recusa PIX abaixo de R$ 5,00. O banco tem a mesma regra. */
+export const PRECO_MINIMO = 500;
+
+/** Erro do campo de preço: null (ok), "formato" (não é um valor) ou "minimo" (abaixo de R$ 5,00). */
+export function erroDoPreco(centavos: number | null): 'formato' | 'minimo' | null {
+  if (centavos === null) return 'formato';
+  return centavos < PRECO_MINIMO ? 'minimo' : null;
+}
 
 export function carrinhoOnline(ultimoContato: string | null, agora: Date = new Date()): boolean {
   if (!ultimoContato) return false;
