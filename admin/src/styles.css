@@ -1,0 +1,125 @@
+/* Estilos globais do admin. Cores vêm do tema do Material (variáveis --mat-sys-*). */
+* {
+  box-sizing: border-box;
+}
+
+/* Cabeçalho padrão de cada página: título à esquerda, ações à direita; quebra no celular. */
+.pagina {
+  padding: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.pagina-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+.pagina-topo h1 {
+  font: var(--mat-sys-headline-small);
+  margin: 0;
+  flex: 1 1 auto;
+}
+.pagina-sub {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  margin: -8px 0 16px;
+}
+@media (max-width: 599px) {
+  .pagina {
+    padding: 16px 12px;
+  }
+}
+
+/* Tabelas: rolam na horizontal no celular em vez de espremer as colunas. */
+.tabela-caixa {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+}
+.tabela-caixa table {
+  width: 100%;
+  min-width: 640px;
+}
+.tabela-caixa tr.mat-mdc-row.clicavel {
+  cursor: pointer;
+}
+.tabela-caixa tr.mat-mdc-row.clicavel:hover {
+  background: var(--mat-sys-surface-container-low);
+}
+.tabela-vazia {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: 'Roboto Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.sutil {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+/* Etiqueta pequena de situação (status de venda, ativo/inativo, online/offline). */
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font: var(--mat-sys-label-medium);
+  white-space: nowrap;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+}
+.selo.ok {
+  background: #d7f5df;
+  color: #0f5428;
+}
+.selo.aviso {
+  background: #fff0c2;
+  color: #6b4b00;
+}
+.selo.erro {
+  background: #ffdad6;
+  color: #93000a;
+}
+
+/* Mensagem de erro de carregamento com botão de tentar de novo. */
+.falha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+.falha span {
+  flex: 1;
+}
+
+/* Diálogos: campos ocupam a largura toda. */
+.form-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: min(420px, 80vw);
+}
+.form-linha {
+  display: flex;
+  gap: 12px;
+}
+.form-linha > * {
+  flex: 1;
+}

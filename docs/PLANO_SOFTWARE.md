@@ -67,7 +67,7 @@ contrato (seção 4). Assim, cada um consegue trabalhar sem esperar o outro.
 | Banco + backend | **Supabase** (plano Free) | PostgreSQL **relacional** (é o que a proposta pede no RF04 e casa com a disciplina de Banco de Dados), API REST automática, login pronto para o admin e **Edge Functions no plano gratuito** |
 | Funções do backend | **Supabase Edge Functions** (TypeScript/Deno) | Guardam a chave do Asaas longe do carrinho e do navegador; recebem o webhook |
 | Pagamento | **Asaas** (conta de **produção**, decisão de 03/12/2026) | Gera a cobrança PIX com QR dinâmico e avisa por webhook quando foi paga |
-| PWA admin | **Angular + Angular Material + supabase-js + `@angular/pwa`**, hospedado na **Vercel** (grátis) | Decisão do grupo (26/11/2026). Componentes prontos (tabelas, formulários, diálogos), PWA gerado por um comando, estrutura organizada, deploy automático pelo GitHub |
+| PWA admin | **Angular + Angular Material + supabase-js + `@angular/pwa`**, hospedado na **VPS do Felipe** (Nginx + HTTPS; era Vercel, trocado em 03/12/2026) | Decisão do grupo (26/11/2026). Componentes prontos (tabelas, formulários, diálogos), PWA gerado por um comando, estrutura organizada, deploy automático pelo GitHub |
 | Firmware | Arduino (core esp32 3.x) + LovyanGFX (já usados) + **ArduinoJson 7**, **LittleFS**, `HTTPClient`/`WiFiClientSecure` | Tudo já vem no core ou é uma biblioteca só |
 
 **Por que não o Firebase:** no plano gratuito (Spark), as Cloud Functions não estão disponíveis; precisaria do plano
@@ -371,8 +371,9 @@ Telas (todas exigem login):
     app.routes.ts
   admin/src/environments/environment.ts   (supabaseUrl e supabaseAnonKey)
   ```
-- **Deploy:** repositório no GitHub ligado à Vercel (ela reconhece projetos Angular). Como é um app de página única,
-  incluir um `vercel.json` que redireciona todas as rotas para `index.html` (senão atualizar a página em `/produtos` dá 404).
+- **Deploy:** arquivos do `ng build` servidos pelo Nginx da VPS do Felipe (`admin/deploy/nginx-smartcart.conf`,
+  publicar com `tools/publicar_admin_vps.sh`). Como é um app de página única, o servidor redireciona todas as rotas para
+  `index.html` (senão atualizar a página em `/produtos` dá 404). O `vercel.json` faz o mesmo, se um dia voltarem à Vercel.
 - A URL do Supabase e a chave `anon` podem ficar no `environment.ts`; quem protege os dados é o RLS. **Nunca** colocar a
   `service_role` no front.
 - Ponto de atenção: o Angular tem curva de aprendizado maior (TypeScript, componentes, injeção de dependência). Comecem
@@ -387,7 +388,7 @@ Telas (todas exigem login):
 | **Pessoa 1 — Firmware do carrinho** | 5.1 | Firmware modular; catálogo na LittleFS; telas de pagamento, erro de rede, bateria e cancelar compra; log de depuração; validação no carrinho real |
 | **Pessoa 2 — Pagamento e rede** | 5.2 + função `/cobranca` + `asaas-webhook` + 4.3 | Tarefa de rede no ESP32 (`rede.h`, `api.h`); integração com o Asaas (produção); Edge Functions de cobrança e webhook; pagamento funcionando de ponta a ponta |
 | **Pessoa 3 — Banco de dados e API do catálogo** | 4.2 + 5.3 (rotas `/catalogo` e `/status`) | Projeto Supabase; esquema, triggers, views e RLS em migrations; seed; robô que impede a pausa; rotas `/catalogo` e `/status`; documentação da API com exemplos `curl` |
-| **Pessoa 4 — PWA do administrador** | 5.4 | App Angular (PWA) publicado na Vercel com login, produtos, tags (inclusive as desconhecidas), vendas, painel e carrinhos |
+| **Pessoa 4 — PWA do administrador** | 5.4 | App Angular (PWA) publicado na VPS com login, produtos, tags (inclusive as desconhecidas), vendas, painel e carrinhos |
 
 - Sugestão: a Pessoa 1 fica com quem já vem mexendo no firmware e no hardware.
 - As Pessoas 2 e 3 fecham juntas o contrato (seção 4) na 1ª semana e revisam o código uma da outra (as duas escrevem

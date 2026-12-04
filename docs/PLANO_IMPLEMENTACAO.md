@@ -25,7 +25,7 @@ descreve, cumprindo RF01–RF10 e RNF01–RNF10 da proposta ([`SmartCart.md`](Sm
 | 6 | `fase-06-pagamento-backend` | Asaas (produção); `/cobranca` (criar, consultar, cancelar); `asaas-webhook` | RF06, RF09 | 3 | P2 |
 | 7 | `fase-07-pagamento-carrinho` | QR PIX real na tela, espera da confirmação, "Pagamento aprovado" | RF06, RF09, RF10 | 5, 6 | P1 + P2 |
 | 8 | `fase-08-firmware-final` | Cancelar compra, bateria, certificado HTTPS, versão 1.0 do firmware | RF10, RNF10 | 7 | P1 |
-| 9 | `fase-09-pwa-base` | App Angular (PWA) na Vercel: login + Produtos | RF05 | 1 | P4 |
+| 9 | `fase-09-pwa-base` | App Angular (PWA) na VPS: login + Produtos | RF05 | 1 | P4 |
 | 10 | `fase-10-pwa-cadastros` | Tags (e tags desconhecidas), Vendas, Carrinhos | RF05 | 9 (e 5 para as tags desconhecidas) | P4 |
 | 11 | `fase-11-pwa-painel` | Painel de métricas com gráficos | RF05 | 10 | P4 |
 | 12 | `fase-12-validacao` | Testes no carrinho real, documentação e roteiro da demonstração | todos | 8, 11 | todos |
@@ -73,7 +73,7 @@ grupo antes (regra do contrato).
 | Chave da API da conta de **produção** do Asaas e uma chave PIX cadastrada nela (decisão de 03/12/2026) | quem tem a conta Asaas | 6 |
 | Gravar os secrets do Asaas no Supabase (`npx supabase secrets set ...`): **quem digita é vocês**, a chave não passa pelo chat nem pelo git | Gabriel | 6 |
 | Hardware de alimentação definido (bateria + divisor de tensão num pino ADC1 livre) ou a decisão de que não haverá medição | equipe de hardware | 8 |
-| Conta na Vercel ligada ao GitHub; o app da Vercel precisa de acesso ao repositório (autorização da dona) | P4 + dona do repositório | 9 |
+| ~~Conta na Vercel ligada ao GitHub~~ — trocado pela VPS do Felipe em 03/12/2026 (acesso SSH à VPS) | P4 | 9 |
 | Definir o "X cm" do RNF07 e quem participa do teste de usabilidade (RNF01) | todos | 12 |
 
 **Nunca mandar no chat nem colocar no git:** chave do Asaas, `service_role`/`sb_secret_…`, senha do banco, senha do
@@ -405,24 +405,26 @@ Branch `fase-09-pwa-base` · RF05 · depende de: 1
 molde para as outras.
 
 **Tarefas**
-- [ ] `ng new admin --style=css --ssr=false` dentro do repositório; `ng add @angular/material`; `ng add @angular/pwa`;
-      `npm i @supabase/supabase-js`; `ng generate environments`.
-- [ ] `core/supabase.service.ts` (cliente único), `core/auth.service.ts` (sessão em *signal*), `core/auth.guard.ts`.
-- [ ] Layout: barra superior + menu lateral (Produtos, Tags, Vendas, Painel, Carrinhos) + sair.
-- [ ] Login com e-mail e senha; mensagem clara para senha errada.
-- [ ] **Produtos:** tabela com busca, ordenação e paginação; criar e editar num diálogo (SKU, nome até 30 caracteres,
+- [x] `ng new admin --style=css --ssr=false` dentro do repositório; `ng add @angular/material`; `ng add @angular/pwa`;
+      `npm i @supabase/supabase-js`; `ng generate environments`. (Angular 22: OnPush e sem zone.js por padrão; testes com Vitest.)
+- [x] `core/supabase.service.ts` (cliente único), `core/auth.service.ts` (sessão em *signal*), `core/auth.guard.ts`.
+- [x] Layout: barra superior + menu lateral (Produtos, Tags, Vendas, Painel, Carrinhos) + sair.
+- [x] Login com e-mail e senha; mensagem clara para senha errada.
+- [x] **Produtos:** tabela com busca, ordenação e paginação; criar e editar num diálogo (SKU, nome até 30 caracteres,
       preço digitado em reais e salvo em centavos, estoque, ativo); aviso de sucesso ou erro.
-- [ ] Ícones e nome "SmartCart Admin" no `manifest.webmanifest`.
-- [ ] `admin/vercel.json` com o redirecionamento de todas as rotas para `index.html`; projeto na Vercel com
-      *Root Directory* `admin`; variáveis no `environment.ts` (URL e chave **pública**).
-- [ ] Job no `testes.yml`: `npm ci && npx ng build` em `admin/`.
-- [ ] `admin/README.md`: como rodar (`npx ng serve`) e publicar.
+- [x] Ícones e nome "SmartCart Admin" no `manifest.webmanifest`.
+- [x] Hospedagem: Nginx na VPS do Felipe em https://smartcart.169.58.102.121.nip.io (decisão de 03/12/2026, no lugar da
+      Vercel, para não depender da autorização do repositório): site em `admin/deploy/nginx-smartcart.conf` com todas as
+      rotas → `index.html`, HTTPS pelo certbot, publicação com `tools/publicar_admin_vps.sh`. O `vercel.json` ficou como
+      alternativa. Variáveis no `environment.ts` (URL e chave **pública**).
+- [x] Job no `testes.yml`: `npm ci`, `npx ng test` e `npx ng build` em `admin/`.
+- [x] `admin/README.md`: como rodar (`npx ng serve`) e publicar.
 
 **Pronto quando**
 - [ ] Sem login, qualquer rota leva ao login; com login, as telas abrem.
 - [ ] Produto criado ou editado no admin aparece no banco, e a versão do catálogo sobe.
-- [ ] URL da Vercel abre no celular e o navegador oferece "Instalar app"; atualizar a página em `/produtos` não dá 404.
-- [ ] Nenhuma chave secreta no código do admin (só a URL e a chave pública).
+- [ ] URL do admin abre no celular e o navegador oferece "Instalar app"; atualizar a página em `/produtos` não dá 404.
+- [x] Nenhuma chave secreta no código do admin (só a URL e a chave pública).
 
 ---
 

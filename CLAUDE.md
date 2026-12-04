@@ -67,8 +67,8 @@ Responder e comentar código em **português**; identificadores do firmware tamb
 | `firmware/smartcart/produtos.h` | **GERADO** por `tools/gerar_produtos_h.py` a partir de `produtos.json`; não editar à mão |
 | `firmware/smartcart/segredos.exemplo.h` | Modelo do `segredos.h` (Wi-Fi, URL da API, token do carrinho); o `segredos.h` real fica fora do git |
 | `supabase/` | Supabase CLI (`config.jsonc`, `migrations/`, `functions/carrinho/` + `functions/testes/`, `seed.sql`). Rodar com `npx supabase ...` (sem Docker) |
-| `admin/` | PWA do admin em Angular (criado na fase 9) |
-| `.github/workflows/` | `testes.yml` roda `test/sim/run_all.sh` (g++ no Ubuntu) e os testes Deno das funções a cada push |
+| `admin/` | PWA do admin (Angular 22 + Material + supabase-js), fase 9+: `npx ng serve` / `npx ng test --watch=false` / `npx ng build`; ver `admin/README.md`. Só usa a chave **pública**. No ar em https://smartcart.169.58.102.121.nip.io (Nginx na VPS do Felipe; publicar: `VPS=root@169.58.102.121 bash tools/publicar_admin_vps.sh`; site do Nginx em `admin/deploy/`) |
+| `.github/workflows/` | `testes.yml` roda `test/sim/run_all.sh` (g++ no Ubuntu), os testes Deno das funções e o teste + build do admin a cada push |
 | `tools/*.py` | PC ↔ ESP pela serial: `capturar_tags`, `medir_rssi` (linhas `#R`), `monitor_carrinho`; `analisar_lacunas` (offline: escolhe `CART_AUSENCIA_MS` a partir de um CSV); Supabase/Asaas: `aplicar_migrations`, `novo_carrinho`, `testar_api_carrinho`, `configurar_asaas`, `testar_pagamento` |
 | `test/` | Testes do protocolo e do carrinho + simulador que compila o `.ino` real contra shims de Arduino/LovyanGFX |
 | `medicoes/` | CSVs de RSSI de 03/11/2026 (15 e 18 dBm) e logs de alcance/potência de 13/11/2026 |
@@ -89,7 +89,7 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
 
 ## Próxima fase (decidida em 26/11/2026; nada implementado ainda)
 - Supabase (PostgreSQL + Edge Functions) e Asaas em **produção** (decisão do Gabriel em 03/12/2026: PIX real, testar com valores baixos).
-- PWA do admin em **Angular** + Angular Material + supabase-js + `@angular/pwa`, em `admin/`, hospedado na Vercel.
+- PWA do admin em **Angular** + Angular Material + supabase-js + `@angular/pwa`, em `admin/`, hospedado na VPS do Felipe (Nginx, https://smartcart.169.58.102.121.nip.io; trocado da Vercel em 03/12/2026).
   Precisa ser PWA (RF05). Componentes standalone + signals e `async/await`; RxJS só o mínimo.
 - Robô no GitHub Actions faz uma consulta só de leitura a cada 2 dias, para o Supabase Free não pausar.
 - A chave do Asaas e a `service_role` ficam só nas Edge Functions: nunca no firmware, no PWA nem no git.
