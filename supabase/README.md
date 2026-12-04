@@ -8,7 +8,9 @@ Contrato (tabelas e API): seção 4 do [`docs/PLANO_SOFTWARE.md`](../docs/PLANO_
 | `migrations/` | Todo o esquema do banco: tabelas, triggers, views, segurança. **Toda mudança no banco é uma migration nova** |
 | `seed.sql` | Dados de teste: 7 produtos fictícios e as 11 tags que temos (pode rodar mais de uma vez) |
 | `testes/regras.sql` | Confere as regras automáticas (versão do catálogo, baixa de estoque, restrições) e desfaz tudo no final |
-| `functions/carrinho/` | Edge Function que o carrinho chama (`/catalogo`, `/status`); exemplos em [`docs/API.md`](../docs/API.md) |
+| `functions/carrinho/` | Edge Function que o carrinho chama (`/catalogo`, `/status`, `/cobranca`); exemplos em [`docs/API.md`](../docs/API.md) |
+| `functions/asaas-webhook/` | Edge Function que o Asaas chama quando uma cobrança é paga/vence/é removida |
+| `functions/_shared/` | Código comum às duas funções |
 | `functions/testes/` | Testes da lógica das funções (`npx deno test supabase/functions/testes/`) |
 | `config.jsonc` | Configuração do Supabase CLI (vale para o ambiente local; o projeto na nuvem é configurado no painel) |
 
@@ -37,11 +39,16 @@ npx supabase db advisors --remote                     # avisos de segurança/des
 ## Edge Functions
 ```bash
 npx deno test supabase/functions/testes/                                         # testes (sem rede)
-npx supabase functions deploy carrinho --use-api --remote=inyfohkrnmkoxtohldil   # publica, sem Docker
-python tools/testar_api_carrinho.py                                              # testa a função publicada
+npx supabase functions deploy carrinho asaas-webhook --use-api --remote=inyfohkrnmkoxtohldil --yes   # publica, sem Docker
+python tools/testar_api_carrinho.py                                              # testa catálogo e status
+python tools/testar_pagamento.py                                                 # testa a cobrança (sem pagar)
 ```
-A `carrinho` roda com `verify_jwt = false` (`config.jsonc`): quem autentica é ela mesma, pelo `x-carrinho-token`.
-Ela usa a chave secreta que o Supabase põe no ambiente da função (`SUPABASE_SECRET_KEYS`); não é preciso cadastrar nada.
+As duas rodam com `verify_jwt = false` (`config.jsonc`): a `carrinho` autentica pelo `x-carrinho-token`; a
+`asaas-webhook`, pelo `asaas-access-token`. A chave secreta do Supabase vem sozinha no ambiente (`SUPABASE_SECRET_KEYS`).
+
+**Asaas (produção):** `python tools/configurar_asaas.py` confere a conta, cria o cliente fixo "Consumidor SmartCart"
+(notificações desligadas), grava os secrets `ASAAS_*` a partir do `.env` e cadastra o webhook "SmartCart". Para trocar a
+chave do Asaas, atualize o `.env` e rode de novo. Ver os secrets (só o resumo): `npx supabase secrets list --remote=inyfohkrnmkoxtohldil`.
 
 ## Cadastrar um carrinho
 ```bash
