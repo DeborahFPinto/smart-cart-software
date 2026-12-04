@@ -32,6 +32,7 @@ Copie o molde de `paginas/produtos/` (serviço com `async/await` + componente co
 
 Regras:
 - **Preço mínimo: R$ 5,00** por produto (o Asaas não aceita PIX abaixo disso; uma compra de 1 item precisa conseguir ser paga).
+  O formulário recusa preço menor e o banco também (`check (preco >= 500)`, migration `preco_minimo`).
 - Dinheiro no banco é sempre em **centavos**; use `reais()` e `campoParaCentavos()` de `core/formato.ts`.
 - Com OnPush (padrão do Angular 22), todo estado que aparece na tela fica em `signal()`.
 - Toda mudança no banco é uma **migration** em `supabase/migrations/` (nada de mexer em tabela pelo painel).

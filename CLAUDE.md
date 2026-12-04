@@ -90,7 +90,8 @@ A versão antiga (só leitura de tags, 20 dBm) está no histórico do git: commi
 - Tags do mesmo produto (mesmo id de produto no catálogo) agrupam numa linha com quantidade.
 - **Preço mínimo de produto: R$ 5,00** (decisão do Gabriel em 03/12/2026). O Asaas recusa PIX abaixo de R$ 5,00; com
   todo produto custando pelo menos isso, qualquer compra (até de 1 item) consegue ser paga. Vale para cadastro no admin,
-  `seed.sql` e testes. A função `carrinho` também recusa compra abaixo de R$ 5,00 (`409`), como segunda barreira.
+  `seed.sql` e testes; o banco garante com `check (preco >= 500)` (migration `preco_minimo`) e o formulário do admin também.
+  A função `carrinho` também recusa compra abaixo de R$ 5,00 (`409`), como segunda barreira.
 - Remoção automática: **10 s** sem leitura (decisão do Gabriel em 26/11/2026; os testes do simulador fixam 7 s via -D).
   Gravado na placa e conferido em 03/12/2026 (fase 2).
 - Removido à mão / pago mas ainda lido: a tag fica ignorada até sumir por `CART_AUSENCIA_MS` (senão voltaria na hora).
