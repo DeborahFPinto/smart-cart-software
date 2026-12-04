@@ -45,7 +45,7 @@
       "produto": 6
     }
   ],
-  "versao": 15,
+  "versao": 17,
   "produtos": [
     {
       "id": 1,
@@ -70,7 +70,7 @@
     {
       "id": 5,
       "nome": "Macarrão Espaguete 500g",
-      "preco": 479
+      "preco": 500
     },
     {
       "id": 6,
@@ -80,7 +80,7 @@
     {
       "id": 7,
       "nome": "Água Mineral 500ml",
-      "preco": 250
+      "preco": 500
     }
   ]
 }
