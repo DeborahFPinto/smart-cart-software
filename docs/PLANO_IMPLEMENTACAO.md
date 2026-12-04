@@ -297,37 +297,43 @@ Branch `fase-06-pagamento-backend` · RF06, RF09 · depende de: 3
 **produção**: cada teste pago é um PIX real (tarifa por PIX recebido), então testem com um produto de preço baixo.
 
 **Tarefas**
-- [ ] Preparação no Asaas (uma vez): chave PIX cadastrada; cliente fixo "Consumidor SmartCart" criado por
+- [x] Preparação no Asaas (uma vez): chave PIX cadastrada; cliente fixo "Consumidor SmartCart" criado por
       `POST /customers` (CPF/CNPJ real exigido em produção: o do dono da conta ou de um membro, com autorização); `id` anotado.
-- [ ] Secrets no Supabase (digitados por vocês): `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_CLIENTE_ID`,
+      Feito por `tools/configurar_asaas.py` (cliente com notificações desligadas; o CPF não fica no repositório).
+- [x] Secrets no Supabase (gravados por `tools/configurar_asaas.py` a partir do `.env`, conferidos pelo SHA-256): `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_CLIENTE_ID`,
       `ASAAS_WEBHOOK_TOKEN` (token aleatório de 32+ caracteres, gerado na hora).
-- [ ] Migration (ajuste A7): colunas `expira_em` e `verificado_em` em `vendas`; função SQL `criar_venda(sessao,
+- [x] Migration (ajuste A7): colunas `expira_em` e `verificado_em` em `vendas`; função SQL `criar_venda(sessao,
       carrinho, itens)` que, numa única transação, confere os produtos (ativos, com preço), calcula o total com os
       preços do banco e cria a venda e os itens.
-- [ ] `POST /cobranca`: valida (sessão UUID, 1 a 48 itens, qtd 1 a 99, sem produto repetido); **mesma sessão devolve a
+- [x] `POST /cobranca`: valida (sessão UUID, 1 a 48 itens, qtd 1 a 99, sem produto repetido); **mesma sessão devolve a
       mesma venda**; chama `criar_venda`; cria a cobrança no Asaas (`billingType PIX`, `value` em reais,
       `dueDate` = hoje no fuso de São Paulo, `externalReference` = id da venda); busca o `pixQrCode`; salva
       `asaas_payment_id`, `pix_payload` e `expira_em`. Asaas falhou → venda `cancelado` e resposta `502`.
-- [ ] `GET /cobranca/{id}`: devolve o status. Se ainda `aguardando`: passou de `expira_em` → `expirado`; e, no máximo a
+- [x] `GET /cobranca/{id}`: devolve o status. Se ainda `aguardando`: passou de `expira_em` → `expirado`; e, no máximo a
       cada 15 s (`verificado_em`), consulta o Asaas, como rede de segurança caso o webhook atrase.
-- [ ] `DELETE /cobranca/{id}`: `aguardando` → remove a cobrança no Asaas e marca `cancelado`; já `pago` → `409` com
+- [x] `DELETE /cobranca/{id}`: `aguardando` → remove a cobrança no Asaas e marca `cancelado`; já `pago` → `409` com
       `{"status": "pago"}`.
-- [ ] `supabase/functions/asaas-webhook/index.ts`: confere o cabeçalho `asaas-access-token` (senão `401`);
+- [x] `supabase/functions/asaas-webhook/index.ts`: confere o cabeçalho `asaas-access-token` (senão `401`);
       `PAYMENT_RECEIVED`/`PAYMENT_CONFIRMED` → `pago` (vale também para venda cancelada ou expirada: dinheiro recebido
       é venda paga); `PAYMENT_OVERDUE` → `expirado`; `PAYMENT_DELETED` → `cancelado` se ainda aguardando. Evento repetido
       não muda nada. Responde `200` rápido para todo evento válido, mesmo os que ignora.
-- [ ] Cadastrar o webhook no painel do Asaas (URL da função + `ASAAS_WEBHOOK_TOKEN`, eventos de cobrança).
-- [ ] Confirmar se o Asaas tem
-      **valor mínimo** de cobrança PIX (se tiver, a API responde `409` com a mensagem certa).
-- [ ] Testes do Deno para a validação e para a interpretação dos eventos; `docs/API.md` com o fluxo completo em `curl`.
+- [x] Cadastrar o webhook no Asaas (URL da função + `ASAAS_WEBHOOK_TOKEN`, eventos de cobrança): pela API, no
+      `tools/configurar_asaas.py` (webhook "SmartCart"; a conta tem outro webhook, de outro sistema, que não é tocado).
+- [x] Confirmar se o Asaas tem
+      **valor mínimo** de cobrança PIX: **R$ 5,00** (confirmado em 03/12/2026); a API responde `409` antes de criar a venda.
+- [x] Testes do Deno para a validação e para a interpretação dos eventos; `docs/API.md` com o fluxo completo em `curl`.
 
 **Pronto quando**
-- [ ] `curl POST /cobranca` → `venda_id`, `valor` e um `pix_payload` que o app do banco lê como PIX (gerar o QR no PC).
-- [ ] Repetir o mesmo `POST` → mesma venda, nenhuma cobrança nova no Asaas.
-- [ ] Pagar o PIX com o app do banco → `GET /cobranca/{id}` vira `pago` em poucos segundos; o estoque baixa **uma vez**, mesmo com o
+- [x] `curl POST /cobranca` → `venda_id`, `valor` e um `pix_payload` que o app do banco lê como PIX (gerar o QR no PC).
+- [x] Repetir o mesmo `POST` → mesma venda, nenhuma cobrança nova no Asaas.
+- [x] Pagar o PIX com o app do banco → `GET /cobranca/{id}` vira `pago` em poucos segundos; o estoque baixa **uma vez**, mesmo com o
       webhook chegando duas vezes.
-- [ ] `DELETE` → `cancelado` no banco e cobrança removida no Asaas.
-- [ ] Webhook com token errado → `401`; produto inativo no `POST` → `409`.
+- [x] `DELETE` → `cancelado` no banco e cobrança removida no Asaas.
+- [x] Webhook com token errado → `401`; produto inativo no `POST` → `409`.
+
+Os itens sem pagamento são conferidos por `python tools/testar_pagamento.py`; o PIX pago, por `--pagar`.
+PIX real de R$ 5,00 pago em 03/12/2026: `pago` em 116 s, estoque 60 -> 58 uma vez só, webhook repetido sem efeito,
+`DELETE` da venda paga -> `409`.
 
 ---
 

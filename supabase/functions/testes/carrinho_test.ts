@@ -4,14 +4,22 @@ import {
   caminhoDaRota,
   erro,
   ErroApi,
+  erroDoAsaas,
+  erroDoBanco,
   escolherRota,
+  expiracao,
   hashToken,
+  hojeEmSaoPaulo,
   LIMITE_CORPO,
   LIMITE_EPCS,
+  lerCobranca,
   lerJson,
   lerStatus,
   lerToken,
   lerVersao,
+  reais,
+  totalDaCompra,
+  VALIDADE_PIX_MS,
 } from "../carrinho/logica.ts";
 
 function status(fn: () => unknown): number {
@@ -31,13 +39,21 @@ Deno.test("caminho: tira o prefixo até o nome da função", () => {
   assertEquals(caminhoDaRota("/carrinho/catalogo/"), "/catalogo");
 });
 
-Deno.test("rota: 404 para caminho desconhecido, 405 para método errado", () => {
-  assertEquals(escolherRota("GET", "/catalogo"), "catalogo");
-  assertEquals(escolherRota("POST", "/status"), "status");
+Deno.test("rota: 404 para caminho desconhecido, 405 para método errado, 400 para id inválido", () => {
+  const id = "0b6f2c1e-8a8e-4c1a-9d39-6c1c2f6f9a10";
+  assertEquals(escolherRota("GET", "/catalogo"), { nome: "catalogo" });
+  assertEquals(escolherRota("POST", "/status"), { nome: "status" });
+  assertEquals(escolherRota("POST", "/cobranca"), { nome: "criar_cobranca" });
+  assertEquals(escolherRota("GET", `/cobranca/${id}`), { nome: "ver_cobranca", id });
+  assertEquals(escolherRota("DELETE", `/cobranca/${id.toUpperCase()}`), { nome: "cancelar_cobranca", id });
   assertEquals(status(() => escolherRota("GET", "/")), 404);
-  assertEquals(status(() => escolherRota("GET", "/cobranca")), 404);
+  assertEquals(status(() => escolherRota("GET", "/nada")), 404);
+  assertEquals(status(() => escolherRota("GET", `/cobranca/${id}/x`)), 404);
   assertEquals(status(() => escolherRota("POST", "/catalogo")), 405);
   assertEquals(status(() => escolherRota("GET", "/status")), 405);
+  assertEquals(status(() => escolherRota("GET", "/cobranca")), 405);
+  assertEquals(status(() => escolherRota("POST", `/cobranca/${id}`)), 405);
+  assertEquals(status(() => escolherRota("GET", "/cobranca/123")), 400);
 });
 
 Deno.test("token: ausente, vazio ou enorme vira null", () => {
@@ -110,4 +126,76 @@ Deno.test("ErroApi guarda o status", () => {
     throw new ErroApi(409, "x");
   }, ErroApi);
   assertEquals(e.status, 409);
+});
+
+// ------------------------------------------------------------------------------------------------- cobrança
+const SESSAO = "9d3c1f0e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+
+Deno.test("cobranca: pedido válido (sessão em maiúsculas vira minúsculas)", () => {
+  assertEquals(lerCobranca({ sessao: SESSAO.toUpperCase(), itens: [{ produto: 7, qtd: 2 }, { produto: 1, qtd: 1 }] }), {
+    sessao: SESSAO,
+    itens: [{ produto: 7, qtd: 2 }, { produto: 1, qtd: 1 }],
+  });
+});
+
+Deno.test("cobranca: pedidos inválidos dão 400", () => {
+  const item = { produto: 1, qtd: 1 };
+  const muitos = Array.from({ length: 49 }, (_, i) => ({ produto: i + 1, qtd: 1 }));
+  for (const corpo of [null, [], { itens: [item] }, { sessao: "abc", itens: [item] }, { sessao: SESSAO },
+    { sessao: SESSAO, itens: [] }, { sessao: SESSAO, itens: muitos }, { sessao: SESSAO, itens: [null] },
+    { sessao: SESSAO, itens: [{ produto: 0, qtd: 1 }] }, { sessao: SESSAO, itens: [{ produto: 1.5, qtd: 1 }] },
+    { sessao: SESSAO, itens: [{ produto: "1", qtd: 1 }] }, { sessao: SESSAO, itens: [{ produto: 1, qtd: 0 }] },
+    { sessao: SESSAO, itens: [{ produto: 1, qtd: 100 }] }, { sessao: SESSAO, itens: [{ produto: 1 }] },
+    { sessao: SESSAO, itens: [item, { produto: 1, qtd: 2 }] }]) {
+    assertEquals(status(() => lerCobranca(corpo)), 400, JSON.stringify(corpo));
+  }
+  assertEquals(lerCobranca({ sessao: SESSAO, itens: muitos.slice(0, 48) }).itens.length, 48);
+});
+
+Deno.test("cobranca: vencimento é a data de São Paulo (UTC-3)", () => {
+  assertEquals(hojeEmSaoPaulo(new Date("2026-12-04T02:30:00Z")), "2026-12-03"); // 23h30 do dia 3 em SP
+  assertEquals(hojeEmSaoPaulo(new Date("2026-12-04T03:00:00Z")), "2026-12-04");
+});
+
+Deno.test("cobranca: centavos viram reais", () => {
+  assertEquals(reais(1098), 10.98);
+  assertEquals(reais(500), 5);
+  assertEquals(reais(1), 0.01);
+});
+
+Deno.test("cobranca: QR vale 15 min ou até o expirationDate do Asaas, o que vier antes", () => {
+  const agora = new Date("2026-12-04T15:00:00Z"); // 12h00 em Brasília
+  const quinze = new Date(agora.getTime() + VALIDADE_PIX_MS);
+  assertEquals(expiracao(agora, "2026-12-04 23:59:59"), quinze);
+  assertEquals(expiracao(agora, "2026-12-04 12:05:00"), new Date("2026-12-04T15:05:00Z"));
+  assertEquals(expiracao(agora, undefined), quinze);
+  assertEquals(expiracao(agora, "lixo"), quinze);
+});
+
+Deno.test("cobranca: erros do banco SC400/SC409 viram 400/409; outros não", () => {
+  assertEquals(erroDoBanco({ code: "SC409", message: "produto 7 indisponivel" })?.status, 409);
+  assertEquals(erroDoBanco({ code: "SC409", message: "produto 7 indisponivel" })?.message, "produto 7 indisponivel");
+  assertEquals(erroDoBanco({ code: "SC400", message: "itens vazios ou repetidos" })?.status, 400);
+  assertEquals(erroDoBanco({ code: "23505", message: "duplicate" }), null);
+});
+
+Deno.test("cobranca: valor fora do limite do Asaas vira 409; o resto, 502", () => {
+  // mensagem real do Asaas (03/12/2026) para R$ 2,50
+  const minimo = { errors: [{ code: "invalid_object", description: "O valor da cobrança (R$ 2,50) menos o valor do desconto (R$ 0,00) não pode ser menor que R$ 5,00." }] };
+  assertEquals(erroDoAsaas(400, minimo).status, 409);
+  assertEquals(erroDoAsaas(400, minimo).message, "valor fora do limite do pix");
+  assertEquals(erroDoAsaas(400, { errors: [{ description: "Cliente inválido" }] }).status, 502);
+  assertEquals(erroDoAsaas(401, null).status, 502);
+  assertEquals(erroDoAsaas(500, "erro").status, 502);
+});
+
+Deno.test("erro: campos extras vão junto (ex.: status no 409 de venda paga)", async () => {
+  assertEquals(await erro(409, "venda ja paga", { status: "pago" }).json(), { erro: "venda ja paga", status: "pago" });
+});
+
+Deno.test("cobranca: total com os preços do banco (produto desconhecido conta 0)", () => {
+  const precos = new Map([[7, 250], [1, 549]]);
+  assertEquals(totalDaCompra([{ produto: 7, qtd: 2 }, { produto: 1, qtd: 1 }], precos), 1049);
+  assertEquals(totalDaCompra([{ produto: 7, qtd: 1 }], precos), 250);
+  assertEquals(totalDaCompra([{ produto: 99, qtd: 3 }], precos), 0);
 });
