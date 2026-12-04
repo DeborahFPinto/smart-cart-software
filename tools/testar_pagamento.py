@@ -158,7 +158,10 @@ def main():
         print(f"QR salvo em {png}  (build/ fica fora do git)")
         print(f"PIX copia e cola:\n{c['pix_payload']}\n")
         if os.name == "nt":
-            os.startfile(png)  # abre o QR na tela
+            try:
+                os.startfile(png)  # abre o QR na tela
+            except OSError:
+                print("(não consegui abrir o PNG sozinho: abra o arquivo acima ou use o copia e cola)")
         print("Aguardando o pagamento (GET /cobranca a cada 3 s; Ctrl+C para desistir e cancelar)...")
         t0 = time.time()
         try:
