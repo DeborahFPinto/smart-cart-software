@@ -324,14 +324,16 @@ Branch `fase-06-pagamento-backend` · RF06, RF09 · depende de: 3
 - [x] Testes do Deno para a validação e para a interpretação dos eventos; `docs/API.md` com o fluxo completo em `curl`.
 
 **Pronto quando**
-- [ ] `curl POST /cobranca` → `venda_id`, `valor` e um `pix_payload` que o app do banco lê como PIX (gerar o QR no PC).
+- [x] `curl POST /cobranca` → `venda_id`, `valor` e um `pix_payload` que o app do banco lê como PIX (gerar o QR no PC).
 - [x] Repetir o mesmo `POST` → mesma venda, nenhuma cobrança nova no Asaas.
-- [ ] Pagar o PIX com o app do banco → `GET /cobranca/{id}` vira `pago` em poucos segundos; o estoque baixa **uma vez**, mesmo com o
+- [x] Pagar o PIX com o app do banco → `GET /cobranca/{id}` vira `pago` em poucos segundos; o estoque baixa **uma vez**, mesmo com o
       webhook chegando duas vezes.
 - [x] `DELETE` → `cancelado` no banco e cobrança removida no Asaas.
 - [x] Webhook com token errado → `401`; produto inativo no `POST` → `409`.
 
 Os itens sem pagamento são conferidos por `python tools/testar_pagamento.py`; o PIX pago, por `--pagar`.
+PIX real de R$ 5,00 pago em 03/12/2026: `pago` em 116 s, estoque 60 -> 58 uma vez só, webhook repetido sem efeito,
+`DELETE` da venda paga -> `409`.
 
 ---
 
