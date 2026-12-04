@@ -93,6 +93,22 @@ begin
                    and bateria = 82 and fw = '1.3.0') then
     raise exception 'FALHOU: carrinho_status não atualizou o carrinho';
   end if;
+
+  -- 9) associar_tag: grava a tag, tira de tags_desconhecidas e sobe a versão do catálogo; repetida dá erro.
+  select versao into v0 from public.catalogo;
+  perform public.associar_tag('aaaaaaaaaaaaaaaaaaaaaaaa', p_id);
+  if not exists (select 1 from public.tags where epc = 'AAAAAAAAAAAAAAAAAAAAAAAA' and produto_id = p_id) then
+    raise exception 'FALHOU: associar_tag não gravou a tag';
+  end if;
+  if exists (select 1 from public.tags_desconhecidas where epc = 'AAAAAAAAAAAAAAAAAAAAAAAA') then
+    raise exception 'FALHOU: associar_tag não tirou a tag de tags_desconhecidas';
+  end if;
+  if (select versao from public.catalogo) <= v0 then raise exception 'FALHOU: associar_tag não subiu a versão'; end if;
+  begin
+    perform public.associar_tag('AAAAAAAAAAAAAAAAAAAAAAAA', p_id);
+    raise exception 'FALHOU: associar_tag aceitou tag repetida';
+  exception when unique_violation then null;
+  end;
 end $$;
 
 rollback;
