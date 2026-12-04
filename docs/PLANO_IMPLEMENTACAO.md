@@ -455,11 +455,11 @@ Branch `fase-10-pwa-cadastros` · RF05 · depende de: 9 (e 5 para testar as tags
 Branch `fase-11-pwa-painel` · RF05 · depende de: 10
 
 **Tarefas**
-- [ ] Cartões: faturamento de hoje e dos últimos 7 dias, nº de vendas, ticket médio (view `vendas_por_dia`).
-- [ ] Gráfico de barras: faturamento por dia nos últimos 14 dias (**ng2-charts**).
-- [ ] Gráfico ou tabela: 10 produtos mais vendidos (view `produtos_mais_vendidos`).
-- [ ] Só vendas **pagas** entram nas contas; datas no fuso de São Paulo.
-- [ ] O Painel vira a tela inicial depois do login.
+- [x] Cartões: faturamento de hoje e dos últimos 7 dias, nº de vendas, ticket médio (view `vendas_por_dia`).
+- [x] Gráfico de barras: faturamento por dia nos últimos 14 dias (**ng2-charts**).
+- [x] Gráfico ou tabela: 10 produtos mais vendidos (view `produtos_mais_vendidos`).
+- [x] Só vendas **pagas** entram nas contas; datas no fuso de São Paulo.
+- [x] O Painel vira a tela inicial depois do login.
 
 **Pronto quando** (marco M3)
 - [ ] Os números batem com uma consulta SQL feita à mão no painel do Supabase.
